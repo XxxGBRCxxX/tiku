@@ -928,6 +928,8 @@
       list.forEach(function (q, i) {
         var rows = (q.options || []).map(function (o) { return [o.key + '. ' + o.text]; });
         var answers = [];
+        /* 题型写进文档，导回来的 Word 才能按原题型还原 */
+        answers.push({ text: '题型：' + C.TYPES[k].label, color: '888888' });
         answers.push({ text: '答案：' + bankAnswerText(q), bold: true, color: '137333' });
         if (q.analysis) answers.push({ text: '解析：' + q.analysis, color: '444444' });
         if (Number(q.score) > 0) answers.push({ text: '分值：' + q.score + ' 分', color: '666666' });

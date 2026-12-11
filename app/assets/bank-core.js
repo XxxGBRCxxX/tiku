@@ -553,6 +553,10 @@
   const RE_ANA = /^(?:答案解析|解析|解答)\s*[:：]?\s*([\s\S]*)$/;
   const RE_SCORE = /^[(（]?\s*(\d+(?:\.\d+)?)\s*分\s*[)）]?$/;
   const RE_SECTION = /^[一二三四五六七八九十]+\s*[、.]\s*(.+)$/;
+  /* 「第 1 部分　单选题（共 82 题）」这种分节（我们自己导出的 Word 就是这形态） */
+  const RE_SECTION_PART = /^第\s*[\d一二三四五六七八九十]+\s*部分[\s　]*(.+)$/;
+  /* 「题型：填空题」这种逐题标注 */
+  const RE_TYPE_LINE = /^题型\s*[:：]\s*([\s\S]+)$/;
   /* 「判断：…」「单选题：…」这种行首带题型的前缀 */
   const RE_TYPE_PREFIX = /^(单选题?|多选题?|不定项选择题?|判断题?|填空题?|简答题?|论述题?|名词解释)\s*[:：]\s*/;
 
@@ -620,21 +624,31 @@
       if (!L) continue;
 
       /* 分节标题：一、单项选择题 */
-      const sec = L.match(RE_SECTION);
-      if (sec && !RE_OPT.test(L) && L.length < 30) {
+      const sec = L.match(RE_SECTION) || L.match(RE_SECTION_PART);
+      if (sec && !RE_OPT.test(L) && L.length < 40) {
         const tt = typeFromWord(sec[1]);
         if (tt) { flush(); sectionType = tt; continue; }
       }
 
       /* 答案行：只在有当前题时才算答案 */
       if (cur) {
+        const mtl = L.match(RE_TYPE_LINE);
+        if (mtl) { const tt2 = typeFromWord(mtl[1]); if (tt2) cur.type = tt2; continue; }
         let m = L.match(RE_MINE);
         if (m) { cur.mine = norm(m[1]); continue; }
         m = L.match(RE_ANS);
         if (m) {
           const v = norm(m[1]);
           if (cur.type === 'judge') cur.answer = judgeValue(v) || v;
-          else if (cur.type === 'blank' || cur.type === 'short') cur.answer = v.split(/\s*[;；]\s*|\s*\/\s*/).filter(Boolean);
+          else if (cur.type === 'blank') {
+            /* 组与组用「；」分，组内的备选答案用「/」分（单位里的斜杠不会被拆开成两组） */
+            const groups = v.split(/\s*[;；]\s*/).filter(Boolean).map(function (g) {
+              return g.split(/\s*\/\s*/).map(function (x) { return x.trim(); }).filter(Boolean);
+            });
+            cur.blanks = groups;
+            cur.answer = groups.map(function (g) { return g.join(' / '); });
+          }
+          else if (cur.type === 'short') cur.answer = v.split(/\s*[;；]\s*|\s*\/\s*/).filter(Boolean);
           else cur.answer = keysToLetters(splitKeys(v));
           continue;
         }

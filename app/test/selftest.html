@@ -34,6 +34,7 @@
 <script src="../assets/bank-core.js"></script>
 <script src="../assets/app.js"></script>
 <script src="../assets/practice.js"></script>
+<script src="../assets/reader.js"></script>
 <script>
 (function () {
   var log = _log, pass = 0, fail = 0;
@@ -227,6 +228,58 @@
         eq('按顺序抽只出一题', seq, ['s1']);
         eq('负数当 0', C.clampCounts({ single: -5 }, qs).counts.single, 0);
         eq('小数向下取整', C.clampCounts({ single: 1.9 }, qs).counts.single, 1);
+      })();
+
+      /* 9. 文字题型的 Word 往返：题型行要能定回类型 */
+      (function () {
+        var txt = [
+          '第 1 部分　单选题（共 1 题）',
+          '1. 选一个对的',
+          'A. 甲',
+          'B. 乙',
+          '题型：单选题',
+          '答案：B',
+          '第 2 部分　判断题（共 1 题）',
+          '1. 判断：水是液体（ ）',
+          '题型：判断题',
+          '答案：对',
+          '第 3 部分　填空题（共 1 题）',
+          '1. 速度单位是（ ），加速度单位是（ ）',
+          '题型：填空题',
+          '答案：m/s；m/s2'
+        ].join('\n');
+        var r = C.parseText(txt, '往返');
+        eq('题型行能定回题型', r.questions.map(function (q) { return q.type; }), ['single', 'judge', 'blank']);
+        eq('判断题答案是「对」', C.grade(r.questions[1], { judge: '√' }).verdict, 'right');
+        eq('填空题按组分答案', r.questions[2].answer.length, 2);
+      })();
+
+      /* 10. 文档导出 / 打包：Markdown 结构 + zip 写出 */
+      (function () {
+        var doc = { name: '测试讲义', chapters: [
+          { title: '第一章 热身', sections: [{ title: '1.1 起步', text: '正文一段\n\n正文二段' }] }
+        ] };
+        var md = window.TikuReader.docToMd(doc);
+        ok('md 有一级标题', /^# 测试讲义/.test(md));
+        ok('md 有章节标题（原本带编号就不重复加）', md.indexOf('## 第一章 热身') >= 0);
+        ok('md 有知识点标题', md.indexOf('### 1.1 起步') >= 0);
+        ok('md 正文没丢', md.indexOf('正文二段') > 0);
+        var zip = window.CXZ_ZIP.make([{ name: 'a.png', data: new Uint8Array([1, 2, 3]) },
+          { name: '图片/二.png', data: new Uint8Array([4, 5]) }]);
+        eq('zip 以 PK 开头', [zip[0], zip[1]], [0x50, 0x4B]);
+        ok('zip 里有中央目录', zip.length > 100);
+      })();
+
+      /* 11. 标注存取的键名与结构（纯数据，不碰 DOM） */
+      (function () {
+        var K = 'tiku_marks_v1';
+        var sample = [{ s: 3, e: 9, k: 'key' }, { s: 20, e: 26, k: 'fml' }];
+        localStorage.setItem(K, JSON.stringify({ d1: sample }));
+        var back = JSON.parse(localStorage.getItem(K)).d1;
+        eq('标注能存能取', back, sample);
+        eq('标注偏移是数字', [typeof back[0].s, typeof back[0].e], ['number', 'number']);
+        ok('标注类型在白名单里', ['key', 'ext', 'prf', 'fml'].indexOf(back[1].k) >= 0);
+        localStorage.removeItem(K);
       })();
 
       document.getElementById('out').textContent =

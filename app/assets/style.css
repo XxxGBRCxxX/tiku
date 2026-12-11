@@ -572,13 +572,13 @@ sub { vertical-align: sub; }
 
 .reader { display: flex; flex-direction: column; gap: 10px; }
 .rd-bar {
-  display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 5;
+  display: flex; align-items: center; gap: 6px; position: sticky; top: 0; z-index: 5;
   padding: 8px 2px; background: var(--bg); border-bottom: 1px solid var(--line);
 }
-.rd-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rd-bar .mini { flex: 0 0 auto; }
+.rd-title { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
 .rd-title b {
-  font-size: 14px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical; overflow: hidden;
+  font-size: 14px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .rd-title span { font-size: 12px; color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -716,3 +716,34 @@ sub { vertical-align: sub; }
 .i-ico.mid { color: var(--warn, #f59e0b); }
 .stepper .stp svg { width: 15px; height: 15px; display: block; margin: 0 auto; }
 .btn.sm .i-ico { width: .95em; height: .95em; }
+
+/* 顶部宣传位 */
+.promo { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; }
+.promo-a { font-size: 12.5px; color: var(--pri, #2563eb); text-decoration: none; padding: 4px 10px; border-radius: 999px; background: var(--pri-soft, #eef4ff); border: 1px solid #dbe7ff; }
+.promo-a:hover { background: #e2ecff; }
+.promo-t { font-size: 12px; color: #8a95a6; margin-left: auto; }
+
+/* 选中文档文字后的标注条 */
+.um-bar { position: fixed; z-index: 90; display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: #fff; border: 1px solid #e3e8ef; border-radius: 10px; box-shadow: 0 8px 24px rgba(20, 40, 80, .16); }
+.um-t { font-size: 12px; color: #6b7789; }
+.um-b { font-size: 12.5px; border: 0; border-radius: 7px; padding: 4px 9px; cursor: pointer; background: #f1f4f9; color: #33415c; }
+.um-b.um-key { background: #fff0f0; color: #c92a2a; }
+.um-b.um-ext { background: #e7f5ff; color: #1c7ed6; }
+.um-b.um-prf { background: #e3fafc; color: #0b7285; }
+.um-b.um-fml { background: #f5f0ff; color: #5c3d99; }
+.um-b.um-del { background: #f5f6f8; color: #8a95a6; }
+[data-theme="dark"] .um-bar { background: #232a36; border-color: #333c4c; }
+[data-theme="dark"] .um-b { background: #2b3444; color: #dfe6f2; }
+
+/* 用户标注（重点/拓展/证明/公式） */
+.um { border-radius: 3px; padding: 0 2px; }
+.um-key { background: linear-gradient(transparent 62%, #ffd9d9 62%); }
+.um-ext { background: linear-gradient(transparent 62%, #d8ecff 62%); }
+.um-prf { background: linear-gradient(transparent 62%, #d3f2f6 62%); }
+.um-fml { background: linear-gradient(transparent 62%, #e6dcff 62%); }
+
+/* 窄屏：工具条上的按钮缩一点字，别把标题挤成一列字 */
+@media (max-width: 430px) {
+  .rd-bar { gap: 4px; }
+  .rd-bar .mini { padding: 4px 7px; font-size: 12px; }
+}

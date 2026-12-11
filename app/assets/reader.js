@@ -126,10 +126,14 @@
     html += '<section class="builtin"><div class="builtin-head"><h2>内置讲义</h2>' +
       '<span class="hint">五科期末复习资料，与题库同源</span></div><div class="builtin-list">' +
       (idx.length ? idx.map(function (d) {
-        return '<button class="builtin-item" data-rd="open" data-id="' + esc(d.id) + '">' +
+        return '<div class="builtin-item rd-mine">' +
+          '<button class="rd-open" data-rd="open" data-id="' + esc(d.id) + '">' +
           '<b>' + rich(d.name) + '</b>' +
           '<span>' + d.chapters + ' 章 · ' + d.sections + ' 个知识点 · 约 ' + Math.round(d.chars / 100) / 10 + ' 千字</span>' +
-          '<i>点一下开始读</i></button>';
+          '<i>点一下开始读</i></button>' +
+          '<div class="rd-mine-acts">' +
+          '<button class="mini" data-rd="dlmd" data-id="' + esc(d.id) + '" title="下载 Markdown 源文件">md</button>' +
+          '</div></div>';
       }).join('') : '<div class="empty">' + (st.loading ? '正在读目录…' : '没有内置讲义') + '</div>') +
       '</div></section>';
 
@@ -142,6 +146,7 @@
           '<span>' + (d.chapters || []).length + ' 章 · ' + (d.sections || 0) + ' 个知识点</span></button>' +
           '<div class="rd-mine-acts">' +
           '<button class="mini" data-rd="rename" data-id="' + esc(d.id) + '">改名</button>' +
+          '<button class="mini" data-rd="dlmd" data-id="' + esc(d.id) + '">下载 md</button>' +
           '<button class="mini danger" data-rd="del" data-id="' + esc(d.id) + '">删除</button>' +
           '</div></div>';
       }).join('') : '<div class="empty">还没有导入的文档</div>') +
@@ -285,6 +290,8 @@
       '<button class="mini" data-rd="toc">目录</button>' +
       '<button class="mini" data-rd="font" data-v="-1">A-</button>' +
       '<button class="mini" data-rd="font" data-v="1">A+</button>' +
+      '<button class="mini" data-rd="dlmd" title="下载 Markdown">.md</button>' +
+      '<button class="mini" data-rd="dlpng" title="整本导出 PNG 压缩包">PNG</button>' +
       '</div>';
 
     if (st.toc) html += tocPanel(doc, pg);
@@ -545,6 +552,14 @@
       case 'back':
         st.mode = 'list'; st.toc = false; savePos(); render();
         break;
+      case 'dlmd': {
+        var did = t.getAttribute('data-id') || st.docId;
+        dlDocMd(did);
+        break;
+      }
+      case 'dlpng':
+        exportPngZip(st.docId);
+        break;
       case 'prev': turn(-1); break;
       case 'next': turn(1); break;
       case 'toc':
@@ -608,6 +623,17 @@
     }
   });
 
+  /* 选中文字 → 弹出标注条 */
+  document.addEventListener('mouseup', function (e) {
+    if (UM_BAR && UM_BAR.contains(e.target)) return;
+    setTimeout(onSelect, 10);
+  });
+  document.addEventListener('touchend', function (e) {
+    if (UM_BAR && UM_BAR.contains(e.target)) return;
+    setTimeout(onSelect, 60);
+  });
+  document.addEventListener('scroll', hideBar, true);
+
   /* 键盘翻页 */
   document.addEventListener('keydown', function (e) {
     if (st.mode !== 'read') return;
@@ -617,8 +643,303 @@
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { turn(-1); e.preventDefault(); }
   });
 
+
+  /* ---------------- 导出：Markdown 源文件 ---------------- */
+  function docToMd(doc) {
+    /* 标题本身已经带「第一章 / 1.1」的就不要再补一层编号，否则会出现「### 1.1 1.1 xxx」 */
+    function numChap(t, i) { return /^(第|[0-9一二三四五六七八九十])/.test(t) ? t : (i + 1) + '. ' + t; }
+    function numSec(t, ci, si) { return /^[0-9]/.test(t) ? t : (ci + 1) + '.' + (si + 1) + ' ' + t; }
+    var txt = String(doc.name || '讲义');
+    var out = ['# ' + (/^(第|[0-9])/.test(txt) ? txt : txt)];
+    (doc.chapters || []).forEach(function (ch, ci) {
+      var ct = String(ch.title || '');
+      out.push('', '## ' + numChap(ct, ci));
+      (ch.sections || []).forEach(function (sec, si) {
+        var st2 = String(sec.title || '');
+        out.push('', '### ' + numSec(st2, ci, si));
+        out.push('', String(sec.text || '').replace(/\s+$/, ''));
+      });
+    });
+    return out.join('\n') + '\n';
+  }
+
+  function mdBlob(doc) { return new Blob([docToMd(doc)], { type: 'text/markdown;charset=utf-8' }); }
+
+  function docFor(id) {
+    var k = id || st.docId;
+    if (st.doc && k === st.docId) return st.doc;
+    return docById(k);
+  }
+
+  function dlDocMd(id) {
+    var d = docFor(id);
+    if (d) {
+      g.TK.download(g.TK.safeName(d.name || '讲义') + '.md', mdBlob(d));
+      toastOk('已下载 Markdown');
+      return;
+    }
+    fetchDoc(id || st.docId).then(function (doc) {
+      g.TK.download(g.TK.safeName(doc.name || '讲义') + '.md', mdBlob(doc));
+      toastOk('已下载 Markdown');
+    }).catch(function (e) { toastErr('下载失败：' + (e.message || e)); });
+  }
+
+  /* ---------------- 导出：整本页面 PNG（打成一个 zip） ---------------- */
+  var EXP_CSS = [
+    '*{box-sizing:border-box;margin:0;padding:0}',
+    'body,.exp{background:#fff;color:#1b2430;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}',
+    '.exp{padding:54px 56px 40px;font-size:17px;line-height:1.82;width:900px}',
+    '.exp .pg-h{font-size:13px;color:#6b7789;border-bottom:1px solid #e3e8ef;padding-bottom:10px;margin-bottom:22px}',
+    '.exp .pg-b{font-size:17px}',
+    '.exp .pg-f{margin-top:26px;padding-top:10px;border-top:1px solid #eef1f6;font-size:12px;color:#8a95a6;text-align:right}',
+    '.exp p{margin:0 0 12px}',
+    '.exp .rd-li{margin:0 0 8px 18px;text-indent:-18px}',
+    '.exp .rd-li.num{text-indent:0;margin-left:4px}',
+    '.exp blockquote{margin:10px 0;padding:8px 14px;border-left:3px solid #c9d4e6;background:#f6f8fb;color:#43506a}',
+    '.exp .rd-h{font-weight:700;margin:16px 0 10px;font-size:19px}',
+    '.exp .rd-h.lv2{font-size:18px}.exp .rd-h.lv3{font-size:17px}',
+    '.exp .rd-hr{border:0;border-top:1px solid #e3e8ef;margin:16px 0}',
+    '.exp table{border-collapse:collapse;width:100%;margin:10px 0;font-size:15px}',
+    '.exp th,.exp td{border:1px solid #dfe5ee;padding:6px 10px;text-align:left}',
+    '.exp th{background:#f4f7fc}',
+    '.exp code{font-family:ui-monospace,Menlo,Consolas,monospace;background:#f1f4f9;padding:1px 5px;border-radius:4px;font-size:15px}',
+    '.exp mark{background:#fff3bf}',
+    '.exp .mk{font-weight:700;border-radius:4px;padding:0 4px}',
+    '.exp .mk-key{color:#c92a2a;background:#fff0f0}.exp .mk-warn{color:#d9480f;background:#fff4e6}',
+    '.exp .mk-mix{color:#6741d9;background:#f3f0ff}.exp .mk-mem{color:#2b8a3e;background:#ebfbee}',
+    '.exp .mk-ext{color:#1c7ed6;background:#e7f5ff}',
+    '.exp .mk-prf{color:#0b7285;background:#e3fafc}.exp .mk-fml{color:#5c3d99;background:#f5f0ff}',
+    '.exp .um{border-radius:3px;padding:0 3px}',
+    '.exp .p-key{background:#fff5f5;border-left:3px solid #f03e3e;padding-left:10px}',
+    '.exp .p-warn{background:#fff8f0;border-left:3px solid #f08c00;padding-left:10px}',
+    '.exp .p-mix{background:#f8f5ff;border-left:3px solid #7048e8;padding-left:10px}',
+    '.exp .p-mem{background:#f4fdf6;border-left:3px solid #37b24d;padding-left:10px}',
+    '.exp .p-ext{background:#f3faff;border-left:3px solid #1c7ed6;padding-left:10px}',
+    '.exp .tex{font-family:"Times New Roman",serif;font-style:italic}',
+    '.exp .frac{display:inline-block;vertical-align:-0.55em;text-align:center;font-size:.86em;margin:0 1px}',
+    '.exp .frac>*{display:block;line-height:1.15}.exp .frac .n{border-bottom:1px solid currentColor;padding:0 2px}',
+    '.exp sub{font-size:.75em}.exp sup{font-size:.75em}'
+  ].join('');
+
+  function pageInner(i) {
+    var doc = st.doc, pg = st.pages[i];
+    var ch = doc.chapters[pg.ch] || {}, sec = (ch.sections || [])[pg.sec] || {};
+    var head = (doc.name || '') + (ch.title ? ' · ' + ch.title : '') + (sec.title ? ' · ' + sec.title : '') +
+      (pg.parts > 1 ? '（' + (pg.part + 1) + '/' + pg.parts + '）' : '');
+    return '<div class="pg-h">' + esc(head) + '</div><div class="pg-b">' + paraHtml(pg.text) + '</div>' +
+      '<div class="pg-f">' + (i + 1) + ' / ' + st.pages.length + '</div>';
+  }
+
+  /* 用一条离屏 DOM 量高度，再套进 SVG 的 foreignObject 交给浏览器栅格化成 PNG */
+  function measure(inner) {
+    /* 必须把导出用的那套样式先挂上再量，否则量的是「没有字号/行高」的高度，图片会被拦腰截断 */
+    var sty = document.createElement('style');
+    sty.textContent = EXP_CSS;
+    document.head.appendChild(sty);
+    var box = document.createElement('div');
+    box.className = 'exp';
+    box.style.cssText = 'position:fixed;left:-99999px;top:0;width:900px;visibility:hidden';
+    box.innerHTML = inner;
+    document.body.appendChild(box);
+    var h = Math.max(240, Math.ceil(box.getBoundingClientRect().height) + 8);
+    document.body.removeChild(box);
+    document.head.removeChild(sty);
+    return h;
+  }
+
+  function pageToPng(i, scale) {
+    return new Promise(function (resolve, reject) {
+      var inner = pageInner(i);
+      var H = measure(inner);
+      var W = 900;
+      var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '">' +
+        '<foreignObject width="100%" height="100%">' +
+        '<div xmlns="http://www.w3.org/1999/xhtml"><style>' + EXP_CSS + '</style>' +
+        '<div class="exp" style="width:' + W + 'px">' + inner + '</div></div>' +
+        '</foreignObject></svg>';
+      var img = new Image();
+      img.onload = function () {
+        var cv = document.createElement('canvas');
+        cv.width = W * scale; cv.height = H * scale;
+        var cx = cv.getContext('2d');
+        cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+        cx.scale(scale, scale);
+        cx.drawImage(img, 0, 0);
+        cv.toBlob(function (blob) {
+          if (!blob) { reject(new Error('转 PNG 失败')); return; }
+          var fr = new FileReader();
+          fr.onload = function () { resolve(new Uint8Array(fr.result)); };
+          fr.onerror = function () { reject(new Error('读图片失败')); };
+          fr.readAsArrayBuffer(blob);
+        }, 'image/png');
+      };
+      img.onerror = function () { reject(new Error('这一页画不出来')); };
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    });
+  }
+
+  function pad(n, w) { var s = String(n); while (s.length < (w || 3)) s = '0' + s; return s; }
+
+  function exportPngZip(id, limit) {
+    var d = docFor(id);
+    if (!d) return;
+    var name = g.TK.safeName(d.name || '讲义');
+    var total = limit ? Math.min(limit, st.pages.length) : st.pages.length;
+    toastOk('正在生成 ' + total + ' 页 PNG…');
+    var files = [], i = 0;
+    function next() {
+      if (i >= total) {
+        var bytes = g.CXZ_ZIP.make(files);
+        st.lastExport = { pages: files.length, bytes: bytes.length };
+        g.TK.download(name + '-页面PNG.zip', new Blob([bytes], { type: 'application/zip' }));
+        toastOk(total + ' 页 PNG 已打包下载');
+        return;
+      }
+      pageToPng(i, 2).then(function (bin) {
+        files.push({ name: pad(i + 1) + '-' + name.replace(/[\\/:*?"<>|]/g, '_') + '.png', data: bin });
+        i++;
+        next();
+      }).catch(function (e) {
+        toastErr('第 ' + (i + 1) + ' 页没画出来：' + (e.message || e));
+      });
+    }
+    next();
+  }
+
+  /* ---------------- 用户标注（重点 / 拓展 / 证明 / 公式） ---------------- */
+  var KEY_MARKS = 'tiku_marks_v1';
+  var UM_KINDS = [['key', '重点'], ['ext', '拓展'], ['prf', '证明'], ['fml', '公式']];
+
+  function allMarks() { return readJSON(KEY_MARKS, {}); }
+  function docMarks(id) { return allMarks()[id || st.docId] || []; }
+  function saveDocMarks(list, id) {
+    var a = allMarks();
+    var k = id || st.docId;
+    if (list.length) a[k] = list; else delete a[k];
+    writeJSON(KEY_MARKS, a);
+  }
+
+  function walkText(el, fn) {
+    var n = el.firstChild;
+    while (n) {
+      var nxt = n.nextSibling;
+      if (n.nodeType === 3) fn(n);
+      else if (n.nodeType === 1) walkText(n, fn);
+      n = nxt;
+    }
+  }
+
+  function offsetOf(el, node, off) {
+    var total = 0, found = -1;
+    walkText(el, function (t) {
+      if (found >= 0) return;
+      if (t === node) found = total + off;
+      total += t.nodeValue.length;
+    });
+    return found;
+  }
+
+  function wrapSeg(el, s, e, k) {
+    var pos = 0;
+    walkText(el, function (t) {
+      if (pos + t.nodeValue.length <= s) { pos += t.nodeValue.length; return; }
+      var len = t.nodeValue.length;
+      var a = Math.max(s, pos), b = Math.min(e, pos + len);
+      if (b > a) {
+        var mid = t.splitText(a - pos);
+        if (b - a < mid.nodeValue.length) mid.splitText(b - a);
+        var sp = document.createElement('span');
+        sp.className = 'um um-' + k;
+        sp.setAttribute('data-um', k);
+        mid.parentNode.replaceChild(sp, mid);
+        sp.appendChild(mid);
+      }
+      pos += len;
+    });
+  }
+
+  /* 每页画完把标注叠上去（offset 是相对整页纯文本的，只对本页文本有效） */
+  function applyMarks(el) {
+    if (!el) return;
+    var list = docMarks();
+    if (!list.length) return;
+    var len = el.textContent.length;
+    list.forEach(function (m) {
+      if (m.s >= 0 && m.e <= len && m.e > m.s) wrapSeg(el, m.s, m.e, m.k);
+    });
+  }
+
+  var UM_BAR = null;
+  function hideBar() { if (UM_BAR) { UM_BAR.remove(); UM_BAR = null; } }
+
+  function showBar(x, y) {
+    hideBar();
+    var bar = document.createElement('div');
+    bar.className = 'um-bar';
+    bar.innerHTML = '<span class="um-t">标注：</span>' + UM_KINDS.map(function (p) {
+      return '<button class="um-b um-' + p[0] + '" data-umk="' + p[0] + '">' + p[1] + '</button>';
+    }).join('') + '<button class="um-b um-del" data-umk="">清除</button>';
+    document.body.appendChild(bar);
+    var w = bar.offsetWidth || 240, h = bar.offsetHeight || 40;
+    var left = Math.min(Math.max(8, x - w / 2), window.innerWidth - w - 8);
+    var top = y - h - 12;
+    if (top < 8) top = y + 16;
+    bar.style.left = left + 'px';
+    bar.style.top = top + 'px';
+    UM_BAR = bar;
+    bar.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    bar.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-umk]');
+      if (!b) return;
+      var k = b.getAttribute('data-umk');
+      var sel = window.getSelection();
+      var r = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+      var art = document.querySelector('.rd-page');
+      if (!r || !art) { hideBar(); return; }
+      var s = offsetOf(art, r.startContainer, r.startOffset);
+      var e = offsetOf(art, r.endContainer, r.endOffset);
+      hideBar();
+      if (s < 0 || e < 0 || e <= s) return;
+      var list = docMarks().filter(function (m) { return m.e <= s || m.s >= e; });
+      if (k) { list.push({ s: s, e: e, k: k }); }
+      saveDocMarks(list.sort(function (a, b) { return a.s - b.s; }));
+      render();
+      toastOk(k ? '已标注' : '已清除标注');
+    });
+  }
+
+  function onSelect() {
+    if (st.mode !== 'read') { hideBar(); return; }
+    var sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) { return; }
+    var art = document.querySelector('.rd-page');
+    var r = sel.getRangeAt(0);
+    if (!art || !art.contains(r.startContainer) || !art.contains(r.endContainer)) return;
+    if (!String(sel.toString()).trim()) return;
+    var rect = r.getBoundingClientRect();
+    showBar(rect.left + rect.width / 2, rect.top);
+  }
+
+  /* 阅读页画完之后由 app.js 调用 */
+  function afterPaint() {
+    var art = document.querySelector('.rd-page');
+    if (art) applyMarks(art);
+  }
+
   g.TikuReader = {
     page: page,
+    afterPaint: afterPaint,
+    docToMd: docToMd,
+    exportPngZip: exportPngZip,
+    marksOf: function (id) { return docMarks(id); },
+    savePagePng: function (i) {
+      var n = (i == null ? st.page : i);
+      return pageToPng(n, 2).then(function (bin) {
+        g.TK.download(g.TK.safeName((st.doc && st.doc.name) || '讲义') + '-第' + pad(n + 1) + '页.png',
+          new Blob([bin], { type: 'image/png' }));
+        toastOk('已存这一页 PNG');
+      }).catch(function (e) { toastErr('这一页没画出来：' + (e.message || e)); });
+    },
     render: function (fn) { render = fn || function () {}; },
     mount: function () {
       /* 由 app.js 在 render 时调用：先拉目录，再画 */

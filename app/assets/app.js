@@ -175,9 +175,17 @@
     if (route.view === 'read' && window.TikuReader) {
       window.TikuReader.render(render);
       window.TikuReader.mount();
+      if (window.TikuReader.afterPaint) window.TikuReader.afterPaint();
     }
     if (typeof TK.afterRender === 'function') TK.afterRender(route);
   }
+
+  /* ---------------- 外链（宣传位） ---------------- */
+  var LINKS = {
+    site: 'https://xxxgbrcxxx.github.io/p/tiku.html',
+    repo: 'https://github.com/XxxGBRCxxX/tiku',
+    qq: 'https://qun.qq.com/'   /* 换成自己的群邀请链接即可 */
+  };
 
   /* ---------------- 通用片段 ---------------- */
   /* ---------------- 图标（全部内联 SVG，不引任何图标库） ---------------- */
@@ -225,6 +233,10 @@
       '<button class="btn pri" data-act="startBuiltin" data-mode="practice" data-id="' + esc(id) + '">开始练习</button>' +
       '<button class="btn" data-act="startBuiltin" data-mode="recite" data-id="' + esc(id) + '">背题</button>' +
       '<button class="btn" data-act="startBuiltin" data-mode="exam" data-id="' + esc(id) + '">模拟考</button>' +
+      '</div>' +
+      '<div class="bank-acts sub">' +
+      '<button class="btn ghost sm" data-act="dlBiJson" data-id="' + esc(id) + '">下载 JSON</button>' +
+      '<button class="btn ghost sm" data-act="dlBiWord" data-id="' + esc(id) + '">下载 Word</button>' +
       '</div></article>';
   }
 
@@ -262,6 +274,8 @@
       '</div>' +
       '<div class="bank-acts sub">' +
       '<button class="btn ghost sm" data-act="editor" data-bank="' + esc(b.id) + '">编辑题库</button>' +
+      '<button class="btn ghost sm" data-act="dlJson" data-bank="' + esc(b.id) + '">JSON</button>' +
+      '<button class="btn ghost sm" data-act="dlWord" data-bank="' + esc(b.id) + '">Word</button>' +
       '<button class="btn ghost sm" data-act="bankMenu" data-bank="' + esc(b.id) + '">更多</button>' +
       '</div></article>';
   }
@@ -276,6 +290,11 @@
     var wrongN = Object.keys(state.wrong).reduce(function (a, k) { return a + Object.keys(state.wrong[k] || {}).length; }, 0);
     var rec = C.summarize(state.records);
     return '' +
+      '<div class="promo">' +
+      '<a class="promo-a" href="' + LINKS.site + '" target="_blank" rel="noopener">项目主页</a>' +
+      '<a class="promo-a" href="' + LINKS.qq + '" target="_blank" rel="noopener">QQ 群</a>' +
+      '<a class="promo-a" href="' + LINKS.repo + '" target="_blank" rel="noopener">GitHub</a>' +
+      '<span class="promo-t">题库开源 · 欢迎提题 / 报错</span></div>' +
       '<section class="hero">' +
       '<div class="hero-main"><h1>刷题宝典</h1>' +
       '<p>题库自己传 · 刷题/背题/错题/收藏一体 · 数据只存在这台设备</p></div>' +
@@ -545,8 +564,31 @@
 
   function importFile(file) {
     var base = file.name.replace(/\.[^.]+$/, '');
+    /* .docx：先看像不像题库（两处以上「答案：」），是就当题库导，不是就当讲义 */
+    if (/\.docx$/i.test(file.name)) {
+      if (!window.TikuDocx) { toast('Word 解析模块没加载', 'err'); return; }
+      var frd = new FileReader();
+      frd.onload = function () {
+        window.TikuDocx.read(new Uint8Array(frd.result)).then(function (blocks) {
+          var text = blocks.map(function (b) { return b.text; }).join('\n');
+          var hits = (text.match(/答案\s*[:：]/g) || []).length;
+          var t = hits >= 2 ? C.parseText(text, base) : { questions: [] };
+          if (t.questions.length >= 2) {
+            var nb = importBank({ name: base, questions: t.questions }, base);
+            if (nb) nav('home');
+            return;
+          }
+          nav('read');
+          if (window.TikuReader && window.TikuReader.importBundle) window.TikuReader.importBundle(file);
+          toast('这份 Word 更像讲义，已按文档导入');
+        }).catch(function (e) { toast('Word 读不了：' + (e.message || e), 'err'); });
+      };
+      frd.onerror = function () { toast('文件读不出来', 'err'); };
+      frd.readAsArrayBuffer(file);
+      return;
+    }
     /* 课程包：.md/.docx 讲义 + 题库 .json 打成一个 zip */
-    if (/\.(zip|docx)$/i.test(file.name)) {
+    if (/\.zip$/i.test(file.name)) {
       if (!window.TikuReader || !window.TikuReader.importBundle) { toast('阅读模块没加载', 'err'); return; }
       nav('read');
       window.TikuReader.importBundle(file);
@@ -745,6 +787,28 @@
       case 'exportTxt': {
         var b4 = bankById(bankId);
         if (b4) { downloadText(safeName(b4.name) + '.txt', TK.bankToText(b4), 'text/plain;charset=utf-8'); closeModal(); }
+        break;
+      }
+      case 'dlJson': {
+        var bj = bankById(bankId);
+        if (bj) { exportBankJSON(bj); toast('已下载 ' + TK.safeName(bj.name) + '.json'); }
+        break;
+      }
+      case 'dlWord': {
+        var bw = bankById(bankId);
+        if (bw) TK.exportDocx(bw);
+        break;
+      }
+      case 'dlBiJson': {
+        var biId = t.getAttribute('data-id');
+        var bbi = (window.TIKU_BUILTIN || {})[biId];
+        if (bbi) { exportBankJSON(bbi); toast('已下载 ' + TK.safeName(bbi.name) + '.json'); }
+        break;
+      }
+      case 'dlBiWord': {
+        var biId2 = t.getAttribute('data-id');
+        var bbi2 = (window.TIKU_BUILTIN || {})[biId2];
+        if (bbi2) TK.exportDocx(bbi2);
         break;
       }
       case 'practice':
