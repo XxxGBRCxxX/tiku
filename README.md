@@ -47,7 +47,7 @@ app/assets/builtin/       内置题库（builtin.js 一份打包 + 每科 .json 
 app/data/docs/            内置讲义（index.json + 每科一份，由 tools/md2doc.py 生成）
 app/assets/style.css      样式（浅色/深色两套）
 app/test/selftest.html    自检台，浏览器打开就跑
-banks/*.json              五科期末题库（见 docs/复习资料索引.md）
+banks/*.json              五科期末复习题库（见 docs/复习资料索引.md）
 docs/review/*.md|*.docx   五科复习资料
 tools/tiku-cli.js         命令行：md↔docx、json↔docx、校验题库
 tools/md2doc.py           docs/review/*.md → app/data/docs/*.json（阅读器数据）
