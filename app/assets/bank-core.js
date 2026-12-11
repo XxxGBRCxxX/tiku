@@ -1,0 +1,816 @@
+/* 题库核心 · 纯逻辑，零 DOM、零依赖
+ * 浏览器里挂到 window.TikuCore；Node 里 require 得到同一份对象（便于跑单测）。
+ * 这里只做「题目 → 判分 → 选题 → 统计 → 文本解析」五件事，界面在 app.js。
+ */
+(function (root, factory) {
+  'use strict';
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.TikuCore = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  const SCHEMA = 'tiku.bank/1';
+
+  /* 题型：键名就是 JSON 里的 type，顺序就是界面上的顺序 */
+  const TYPES = {
+    single:   { key: 'single',   label: '单选题',  short: '单', maxOptions: 8 },
+    multiple: { key: 'multiple', label: '多选题',  short: '多', maxOptions: 8 },
+    judge:    { key: 'judge',    label: '判断题',  short: '判', maxOptions: 0 },
+    blank:    { key: 'blank',    label: '填空题',  short: '填', maxOptions: 0 },
+    short:    { key: 'short',    label: '简答题',  short: '简', maxOptions: 0 }
+  };
+  const TYPE_ORDER = ['single', 'multiple', 'judge', 'blank', 'short'];
+
+  /* ---------------- 文本归一 ---------------- */
+
+  function str(v) {
+    return v == null ? '' : String(v);
+  }
+
+  function norm(s) {
+    return str(s)
+      .replace(/\u00a0/g, ' ')
+      .replace(/[\u3000\t]+/g, ' ')
+      .replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)) // 全角 → 半角
+      .replace(/[“”„‟]/g, '"')
+      .replace(/[‘’]/g, "'")
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  /* 显示用：只收拾空白，**不折叠全角标点**（题目正文里的 ，（） 要原样留着） */
+  function disp(s) {
+    return str(s)
+      .replace(/\u00a0/g, ' ')
+      .replace(/[\u3000\t]+/g, ' ')
+      .replace(/[ ]{2,}/g, ' ')
+      .trim();
+  }
+
+  function normLoose(s) {
+    return norm(s)
+      .replace(/[，,。.；;：:、!?？!\-—_()（）\[\]{}《》<>"']/g, '')
+      .replace(/\s+/g, '')
+      .toLowerCase();
+  }
+
+  /* 数字/分数：支持 1/4、0.25、25%、四分之一、二分之一 … */
+  const CN_NUM = { 零: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
+  const CN_FRAC = {
+    二分之一: 0.5, 三分之一: 1 / 3, 三分之二: 2 / 3, 四分之一: 0.25, 四分之三: 0.75,
+    五分之一: 0.2, 五分之二: 0.4, 五分之三: 0.6, 五分之四: 0.8,
+    六分之一: 1 / 6, 八分之一: 0.125, 十分之一: 0.1, 百分之五十: 0.5
+  };
+
+  function toNumber(s) {
+    const t = norm(s);
+    if (!t) return null;
+    if (Object.prototype.hasOwnProperty.call(CN_FRAC, t)) return CN_FRAC[t];
+    let m = t.match(/^(-?\d+(?:\.\d+)?)\s*\/\s*(-?\d+(?:\.\d+)?)$/);
+    if (m) {
+      const d = Number(m[2]);
+      return d ? Number(m[1]) / d : null;
+    }
+    m = t.match(/^(-?\d+(?:\.\d+)?)\s*%$/);
+    if (m) return Number(m[1]) / 100;
+    // 「四分之三」这类再兜一层
+    const f = t.match(/^([一二两三四五六七八九十])分之([一二两三四五六七八九十])$/);
+    if (f) {
+      const a = CN_NUM[f[1]];
+      const b = CN_NUM[f[2]];
+      if (a && b) return b / a;
+    }
+    if (/^-?\d+(?:\.\d+)?$/.test(t)) return Number(t);
+    return null;
+  }
+
+  /* ---------------- 答案归一 ---------------- */
+
+  const JUDGE_TRUE = ['对', '正确', '是', '√', '✓', 'T', 'TRUE', 'Y', 'YES', 'A', '1'];
+  const JUDGE_FALSE = ['错', '错误', '否', '×', '✗', 'X', 'F', 'FALSE', 'N', 'NO', 'B', '0'];
+
+  function judgeValue(s) {
+    const t = norm(s).toUpperCase().replace(/[.。]$/, '');
+    if (!t) return '';
+    if (JUDGE_TRUE.indexOf(t) >= 0) return 'T';
+    if (JUDGE_FALSE.indexOf(t) >= 0) return 'F';
+    if (t.indexOf('正确') >= 0 || t.indexOf('对') === 0) return 'T';
+    if (t.indexOf('错误') >= 0 || t.indexOf('错') === 0) return 'F';
+    return '';
+  }
+
+  /* 「A、C」「AC」「A,C,D」→ ['A','C','D'] */
+  function splitKeys(v) {
+    if (Array.isArray(v)) {
+      return v.map((x) => norm(x).toUpperCase()).filter(Boolean);
+    }
+    const t = norm(v).toUpperCase();
+    if (!t) return [];
+    const hit = t.match(/[A-H]/g);
+    if (hit && hit.length) return Array.from(new Set(hit));
+    return t.split(/[^A-Z0-9]+/).filter(Boolean);
+  }
+
+  function keysToLetters(list) {
+    return list.map((x) => norm(x).toUpperCase()).filter((x) => /^[A-H]$/.test(x)).sort();
+  }
+
+  /* 一道题的标准答案：单/多选的字母集合、判断的 T/F、填空的候选组 */
+  function answerOf(q) {
+    const t = q && q.type;
+    if (t === 'judge') {
+      const j = judgeValue(q.answer);
+      return j ? [j] : [];
+    }
+    if (t === 'blank') {
+      const groups = [];
+      if (Array.isArray(q.blanks) && q.blanks.length) {
+        q.blanks.forEach((b) => {
+          const list = Array.isArray(b) ? b : (b && b.answers) || [];
+          groups.push(list.map(norm).filter(Boolean));
+        });
+      } else {
+        const list = Array.isArray(q.answer) ? q.answer : [q.answer];
+        list.forEach((a) => groups.push([norm(a)].filter(Boolean)));
+      }
+      return groups;
+    }
+    if (t === 'short') {
+      const list = Array.isArray(q.answer) ? q.answer : [q.answer];
+      return list.map(norm).filter(Boolean);
+    }
+    return keysToLetters(splitKeys(q ? q.answer : ''));
+  }
+
+  /* 一道题最多几分：q.score 优先，其次整卷均分（由调用方给 fallback） */
+  function maxScore(q, fallback) {
+    const s = Number(q && q.score);
+    if (isFinite(s) && s > 0) return s;
+    return Number(fallback) > 0 ? Number(fallback) : 1;
+  }
+
+  /* 多选题的「少选给分」比例：1/4、0.25、四分之一 都认；没写就是不给分 */
+  function partialOf(q) {
+    if (!q) return 0;
+    if (q.partial === false) return 0;
+    const v = toNumber(q.partial);
+    if (v == null || v <= 0) return 0;
+    return Math.min(1, v);
+  }
+
+  /* ---------------- 判分 ---------------- */
+
+  /* resp：{ keys:[], text:[] , judge:'' }；返回 {ok, score, max, hit, wrong, verdict} */
+  function grade(q, resp) {
+    const max = maxScore(q, 1);
+    const t = q && q.type;
+    const r = resp || {};
+    const out = { ok: false, score: 0, max: max, verdict: 'wrong', detail: '' };
+
+    if (t === 'single' || t === 'multiple') {
+      const right = answerOf(q);
+      const mine = keysToLetters(splitKeys(r.keys != null ? r.keys : r.answer));
+      const hit = mine.filter((k) => right.indexOf(k) >= 0).length;
+      const wrong = mine.filter((k) => right.indexOf(k) < 0).length;
+      out.detail = mine.join('');
+      if (!mine.length) { out.verdict = 'empty'; return out; }
+      if (right.length && hit === right.length && !wrong) {
+        out.ok = true; out.score = max; out.verdict = 'right';
+        return out;
+      }
+      if (t === 'multiple') {
+        const frac = partialOf(q);
+        if (frac > 0 && !wrong && hit > 0) {
+          out.ok = false;
+          out.score = Math.min(max, max * frac * hit);
+          out.verdict = 'half';
+          return out;
+        }
+      }
+      out.verdict = 'wrong';
+      return out;
+    }
+
+    if (t === 'judge') {
+      const right = answerOf(q)[0] || '';
+      const mine = judgeValue(r.judge != null ? r.judge : (r.text != null ? r.text : r.keys));
+      out.detail = mine;
+      if (!mine) { out.verdict = 'empty'; return out; }
+      out.ok = !!right && mine === right;
+      out.score = out.ok ? max : 0;
+      out.verdict = out.ok ? 'right' : 'wrong';
+      return out;
+    }
+
+    if (t === 'blank') {
+      const groups = answerOf(q);
+      const mine = Array.isArray(r.text) ? r.text : [r.text];
+      let hit = 0;
+      const flags = [];
+      groups.forEach((accept, i) => {
+        const got = mine[i] != null ? mine[i] : '';
+        const g = norm(got);
+        let ok = false;
+        if (g) {
+          const gn = normLoose(g);
+          const gv = toNumber(g);
+          ok = accept.some((a) => {
+            if (normLoose(a) === gn) return true;
+            const av = toNumber(a);
+            return gv != null && av != null && Math.abs(gv - av) <= 1e-6;
+          });
+        }
+        if (ok) hit++;
+        flags.push(ok);
+      });
+      out.detail = flags.map((x) => (x ? '√' : '×')).join('');
+      if (!groups.length) { out.verdict = 'empty'; return out; }
+      const allOk = hit === groups.length;
+      out.ok = allOk;
+      out.score = allOk ? max : (hit > 0 ? Math.round(max * hit / groups.length * 100) / 100 : 0);
+      out.verdict = allOk ? 'right' : (hit > 0 ? 'half' : 'wrong');
+      return out;
+    }
+
+    /* short：客观题以外的自评题，比对关键词后由人拍板；这里只给「未判」 */
+    const accept = answerOf(q);
+    const g = norm(r.text);
+    if (!g) { out.verdict = 'empty'; return out; }
+    const key = accept.length ? normLoose(accept.join('')) : '';
+    const half = key && normLoose(g).length >= Math.min(6, key.length);
+    out.ok = false;
+    out.score = 0;
+    out.verdict = half ? 'manual' : 'manual';
+    out.detail = '待自评';
+    return out;
+  }
+
+  /* ---------------- 选题 ---------------- */
+
+  function shuffle(list, rnd) {
+    const a = list.slice();
+    const r = rnd || Math.random;
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(r() * (i + 1));
+      const t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  /* spec：{counts:{single:10,...}, order:'random'|'seq', pool:[ids], rnd}
+   * 规则：每种题型先按 pool 过滤再取 n 道；n 超过可用数就全给（不补别的题型，免得统计错位） */
+  function pickQuestions(questions, spec) {
+    const s = spec || {};
+    let pool = Array.isArray(s.questions) ? s.questions : (questions || []);
+    if (Array.isArray(s.pool) && s.pool.length) {
+      const set = new Set(s.pool);
+      pool = pool.filter((q) => set.has(q.id));
+    }
+    const counts = s.counts || {};
+    const hasCount = TYPE_ORDER.some((k) => Number(counts[k]) > 0);
+    if (!hasCount) {
+      return s.order === 'seq' ? pool.slice() : shuffle(pool, s.rnd);
+    }
+    const out = [];
+    TYPE_ORDER.forEach((k) => {
+      const n = Math.max(0, Math.floor(Number(counts[k]) || 0));
+      if (!n) return;
+      const of = pool.filter((q) => q.type === k);
+      const picked = s.order === 'seq' ? of.slice(0, n) : shuffle(of, s.rnd).slice(0, n);
+      out.push.apply(out, picked);
+    });
+    return s.order === 'seq' ? out : shuffle(out, s.rnd);
+  }
+
+  /* ---------------- 题库 ---------------- */
+
+  function uid(prefix) {
+    return (prefix || 'q') + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+  }
+
+  function normalizeQuestion(q, i) {
+    const o = q && typeof q === 'object' ? q : {};
+    let type = str(o.type || '').toLowerCase();
+    if (!TYPES[type]) {
+      if (/多选|multiple|multi/.test(type)) type = 'multiple';
+      else if (/判断|judge|bool/.test(type)) type = 'judge';
+      else if (/填空|blank|fill/.test(type)) type = 'blank';
+      else if (/简答|short|essay/.test(type)) type = 'short';
+      else type = (o.options && o.options.length ? 'single' : 'blank');
+    }
+    const options = (Array.isArray(o.options) ? o.options : []).map((x, k) => {
+      if (typeof x === 'string') {
+        const m = x.match(/^\s*([A-H])\s*[.、．:：)）]\s*([\s\S]*)$/);
+        return m ? { key: m[1], text: disp(m[2]) } : { key: String.fromCharCode(65 + k), text: disp(x) };
+      }
+      return { key: norm(x && x.key).toUpperCase() || String.fromCharCode(65 + k), text: disp(x && x.text) };
+    }).filter((x) => x.text || x.key);
+
+    let answer = o.answer;
+    if (type === 'blank' && Array.isArray(o.blanks)) {
+      answer = o.blanks.map((b) => (Array.isArray(b) ? b.join(' / ') : (b && b.answers ? b.answers.join(' / ') : '')));
+    }
+    if (type === 'judge') answer = judgeValue(Array.isArray(answer) ? answer[0] : answer) || answer;
+    if (type === 'single' || type === 'multiple') answer = keysToLetters(splitKeys(answer));
+
+    return {
+      id: norm(o.id) || uid('q'),
+      type,
+      stem: disp(o.stem || o.title || ('第 ' + (i + 1) + ' 题')),
+      options,
+      answer,
+      blanks: Array.isArray(o.blanks) ? o.blanks : undefined,
+      analysis: disp(o.analysis || o.explain || ''),
+      score: Number(o.score) > 0 ? Number(o.score) : undefined,
+      partial: o.partial === undefined ? undefined : o.partial,
+      tags: Array.isArray(o.tags) ? o.tags.map(disp).filter(Boolean) : [],
+      latex: Array.isArray(o.latex) ? o.latex.map(str).filter(Boolean) : undefined
+    };
+  }
+
+  function normalizeBank(raw, fallbackName) {
+    const o = raw && typeof raw === 'object' ? raw : {};
+    const list = Array.isArray(o) ? o : (Array.isArray(o.questions) ? o.questions
+      : (Array.isArray(o.items) ? o.items : (Array.isArray(o.data) ? o.data : [])));
+    const questions = list.map(normalizeQuestion).filter((q) => q.stem);
+    const seen = new Set();
+    questions.forEach((q) => {
+      while (seen.has(q.id)) q.id = uid('q');
+      seen.add(q.id);
+    });
+    return {
+      schema: SCHEMA,
+      id: norm(o.id) || uid('bank'),
+      name: norm(o.name || o.title || fallbackName || '未命名题库').slice(0, 60),
+      subject: norm(o.subject || o.category || ''),
+      description: norm(o.description || o.desc || ''),
+      version: Number(o.version) || 1,
+      createdAt: o.createdAt || new Date().toISOString(),
+      updatedAt: o.updatedAt || o.createdAt || new Date().toISOString(),
+      counts: countTypes(questions),
+      questions
+    };
+  }
+
+  function countTypes(questions) {
+    const c = {};
+    TYPE_ORDER.forEach((k) => { c[k] = 0; });
+    (questions || []).forEach((q) => { if (c[q.type] != null) c[q.type]++; });
+    c.total = (questions || []).length;
+    return c;
+  }
+
+  function diffCounts(questions) {
+    return countTypes(questions);
+  }
+
+  /* 合并两份题库：同 id 覆盖，新题追加 */
+  function mergeBank(base, add) {
+    const map = new Map();
+    (base && base.questions || []).forEach((q) => map.set(q.id, q));
+    (add && add.questions || []).forEach((q) => map.set(q.id, q));
+    const questions = Array.from(map.values());
+    return Object.assign({}, base, {
+      name: (base && base.name) || (add && add.name) || '合并题库',
+      questions,
+      counts: countTypes(questions),
+      updatedAt: new Date().toISOString()
+    });
+  }
+
+  /* ---------------- 统计 ---------------- */
+
+  /* 一次作答记录：{at, bankId, mode, total, score, max, usedMs, right, wrong, half, empty} */
+  function summarize(records) {
+    const list = (records || []).filter((r) => r && r.total);
+    const n = list.length;
+    const sum = (k) => list.reduce((a, r) => a + (Number(r[k]) || 0), 0);
+    const score = sum('score');
+    const max = sum('max');
+    const used = sum('usedMs');
+    return {
+      sessions: n,
+      questions: sum('total'),
+      score: Math.round(score * 100) / 100,
+      max: Math.round(max * 100) / 100,
+      avgScore: n ? Math.round(score / n * 100) / 100 : 0,
+      avgRate: max ? Math.round(score / max * 1000) / 10 : 0,
+      avgUsedMs: n ? Math.round(used / n) : 0,
+      right: sum('right'), wrong: sum('wrong'), half: sum('half'), empty: sum('empty')
+    };
+  }
+
+  function fmtDuration(ms) {
+    const s = Math.max(0, Math.round(Number(ms || 0) / 1000));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const ss = s % 60;
+    if (h) return h + '时' + String(m).padStart(2, '0') + '分';
+    if (m) return m + '分' + String(ss).padStart(2, '0') + '秒';
+    return ss + '秒';
+  }
+
+  /* ---------------- 文本 → 题库（Word 粘贴/纯文本） ---------------- */
+
+  const RE_TYPE = /[（(【\[]\s*(单选题?|多选题?|不定项选择题?|判断题?|填空题?|简答题?|论述题?|名词解释)\s*[)）】\]]/;
+  const RE_NUM = /^[(（]?\s*(\d{1,3})\s*[).．、]\s*/;
+  const RE_OPT = /^([A-H])\s*[.、．:：)）]\s*([\s\S]+)$/;
+  const RE_OPT_BARE = /^([A-H])$/;
+  const RE_ANS = /^(?:正确)?答案\s*[:：]\s*([\s\S]*)$/;
+  const RE_MINE = /^我的答案\s*[:：]\s*([\s\S]*)$/;
+  const RE_ANA = /^(?:答案解析|解析|解答)\s*[:：]?\s*([\s\S]*)$/;
+  const RE_SCORE = /^[(（]?\s*(\d+(?:\.\d+)?)\s*分\s*[)）]?$/;
+  const RE_SECTION = /^[一二三四五六七八九十]+\s*[、.]\s*(.+)$/;
+  /* 「判断：…」「单选题：…」这种行首带题型的前缀 */
+  const RE_TYPE_PREFIX = /^(单选题?|多选题?|不定项选择题?|判断题?|填空题?|简答题?|论述题?|名词解释)\s*[:：]\s*/;
+
+  function typeFromWord(w) {
+    if (!w) return '';
+    if (/多选|不定项/.test(w)) return 'multiple';
+    if (/判断/.test(w)) return 'judge';
+    if (/填空/.test(w)) return 'blank';
+    if (/简答|论述|名词解释/.test(w)) return 'short';
+    if (/单选/.test(w)) return 'single';
+    return '';
+  }
+
+  /* 行内选项：题干和选项挤在同一行（"…？A. 8.314 B. 9.8 C. 3.14"）。
+     只认从 A 起连续递增的标记，免得把英文单词里的 A 当成选项。 */
+  function splitInlineOptions(text) {
+    const t = str(text).replace(/[ \t]+/g, ' ').trim();
+    const re = /([A-H])\s*[.、．:：)）]\s*/g;
+    const marks = [];
+    let m;
+    while ((m = re.exec(t))) {
+      /* 前面紧挨着字母或数字的不算选项（英文单词里的 a. 之类） */
+      const before = m.index > 0 ? t[m.index - 1] : '';
+      if (/[A-Za-z0-9]/.test(before)) continue;
+      marks.push({ key: m[1], start: m.index, end: re.lastIndex });
+    }
+    const run = [];
+    let expect = 'A';
+    for (const mk of marks) {
+      if (mk.key === expect) {
+        run.push(mk);
+        expect = String.fromCharCode(expect.charCodeAt(0) + 1);
+      }
+    }
+    if (run.length < 2) return null;
+    const stem = t.slice(0, run[0].start).trim();
+    if (stem.length < 2) return null;
+    const options = run.map((mk, i) => ({
+      key: mk.key,
+      text: t.slice(mk.end, i + 1 < run.length ? run[i + 1].start : t.length).trim()
+    })).filter((o) => o.text);
+    if (options.length < 2) return null;
+    return { stem, options };
+  }
+
+  /* 返回 {name, questions, warnings} —— 尽量宽容，认不出的行不当题干 */
+  function parseText(text, name) {
+    const lines = str(text).replace(/\r/g, '').split('\n').map((l) => l.replace(/\u00a0/g, ' ').trim());
+    const qs = [];
+    const warnings = [];
+    let cur = null;
+    let sectionType = '';
+    let inAnalysis = false;
+
+    const flush = () => {
+      if (!cur) return;
+      const q = normalizeQuestion(cur, qs.length);
+      if (q.stem && (q.type === 'blank' ? true : true)) qs.push(q);
+      cur = null;
+      inAnalysis = false;
+    };
+
+    for (let i = 0; i < lines.length; i++) {
+      const L = lines[i];
+      if (!L) continue;
+
+      /* 分节标题：一、单项选择题 */
+      const sec = L.match(RE_SECTION);
+      if (sec && !RE_OPT.test(L) && L.length < 30) {
+        const tt = typeFromWord(sec[1]);
+        if (tt) { flush(); sectionType = tt; continue; }
+      }
+
+      /* 答案行：只在有当前题时才算答案 */
+      if (cur) {
+        let m = L.match(RE_MINE);
+        if (m) { cur.mine = norm(m[1]); continue; }
+        m = L.match(RE_ANS);
+        if (m) {
+          const v = norm(m[1]);
+          if (cur.type === 'judge') cur.answer = judgeValue(v) || v;
+          else if (cur.type === 'blank' || cur.type === 'short') cur.answer = v.split(/\s*[;；]\s*|\s*\/\s*/).filter(Boolean);
+          else cur.answer = keysToLetters(splitKeys(v));
+          continue;
+        }
+        m = L.match(RE_ANA);
+        if (m) {
+          inAnalysis = true;
+          cur.analysis = disp(m[1]);
+          continue;
+        }
+        if (RE_SCORE.test(L)) { cur.score = Number(L.match(RE_SCORE)[1]); continue; }
+        const om = L.match(RE_OPT);
+        if (om && (!inAnalysis || om[2].length < 80)) {
+          cur.options = cur.options || [];
+          /* 判断题不该有选项：分节可能标错，按单选收 */
+          if (cur.type === 'judge') cur.type = 'single';
+          cur.options.push({ key: om[1], text: disp(om[2]) });
+          continue;
+        }
+        if (RE_OPT_BARE.test(L) && lines[i + 1] && !RE_OPT.test(lines[i + 1])) {
+          cur.options = cur.options || [];
+          if (cur.type === 'judge') cur.type = 'single';
+          cur.options.push({ key: L, text: disp(lines[i + 1]) });
+          i++;
+          continue;
+        }
+      }
+
+      /* 新题：题号开头，或者带题型括号 */
+      const tm = L.match(RE_TYPE);
+      const nm = L.match(RE_NUM);
+      const L2 = nm ? L.replace(RE_NUM, '') : L;
+      const pre = L2.match(RE_TYPE_PREFIX);
+      const isNew = (nm && L.length > 3) || (tm && !RE_OPT.test(L)) ||
+        (pre && L2.length > pre[0].length + 1);
+      if (isNew) {
+        flush();
+        let body = L;
+        if (nm) body = body.replace(RE_NUM, '');
+        let type = tm ? typeFromWord(tm[1]) : (pre ? typeFromWord(pre[1]) : '');
+        if (pre) body = body.slice(body.indexOf(pre[0]) + pre[0].length);
+        body = body.replace(RE_TYPE, '').trim();
+        cur = {
+          type: type || sectionType || 'single',
+          stem: body,
+          options: [],
+          answer: []
+        };
+        /* 题干行里直接带着 A. … B. … 的选项，拆出来 */
+        const inl0 = splitInlineOptions(body);
+        if (inl0) { cur.stem = inl0.stem; cur.options = inl0.options; }
+        /* 题干里直接写「答案：A」也认 */
+        const inline = body.match(/^(.*?)[（(]\s*([A-H]{1,4}|对|错|√|×)\s*[)）]\s*$/);
+        if (inline) {
+          cur.stem = inline[1].trim();
+          cur.answer = cur.type === 'judge' ? judgeValue(inline[2]) : keysToLetters(splitKeys(inline[2]));
+        }
+        continue;
+      }
+
+      if (cur) {
+        if (inAnalysis) cur.analysis = disp((cur.analysis ? cur.analysis + ' ' : '') + L);
+        else cur.stem = disp((cur.stem ? cur.stem + ' ' : '') + L);
+      }
+    }
+    flush();
+
+    /* 补题型：有选项但没标 → 看答案长度判单/多选 */
+    qs.forEach((q) => {
+      if (q.type !== 'single' && q.type !== 'multiple') return;
+      if (!q.options.length) q.type = 'blank';
+    });
+    const unknown = qs.filter((q) => !q.answer || (Array.isArray(q.answer) && !q.answer.length));
+    if (unknown.length) warnings.push(unknown.length + ' 道题没读到答案，导入后可在编辑器里补');
+    if (!qs.length) warnings.push('没有识别出题目：确认每道题以「1.」开头、选项以「A.」开头');
+
+    return { name: name || '粘贴导入的题库', questions: qs, warnings, counts: countTypes(qs) };
+  }
+
+  /* ---------------- JSON 文本 ---------------- */
+
+  function parseJSONLoose(text) {
+    /* 直接给对象/数组也接（编辑器里改完存回来常是对象） */
+    if (text && typeof text === 'object') return text;
+    const raw = str(text).trim();
+    if (!raw) throw new Error('内容是空的');
+    let lastErr = null;
+    const tryParse = (s) => {
+      try { return { ok: true, v: JSON.parse(s) }; } catch (e) { lastErr = e; return { ok: false }; }
+    };
+    let r = tryParse(raw);
+    if (r.ok) return r.v;
+    /* ```json … ``` 代码块 */
+    const fence = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    if (fence) {
+      r = tryParse(fence[1]);
+      if (r.ok) return r.v;
+    }
+    /* 截取第一个 { 到最后一个 } */
+    const a = raw.indexOf('{');
+    const b = raw.lastIndexOf('}');
+    if (a >= 0 && b > a) {
+      r = tryParse(raw.slice(a, b + 1));
+      if (r.ok) return r.v;
+    }
+    throw new Error('不是合法 JSON：' + (lastErr && lastErr.message ? lastErr.message : '解析失败'));
+  }
+
+  function bankFromJSON(text, fallbackName) {
+    const obj = parseJSONLoose(text);
+    return normalizeBank(obj, fallbackName);
+  }
+
+  /* ---------------- 导出（给学习通导出助手 / 转换脚本共用） ---------------- */
+
+  function toPlain(q) {
+    const o = {
+      type: q.type,
+      stem: q.stem,
+      options: q.options && q.options.length ? q.options.map((x) => ({ key: x.key, text: x.text })) : undefined,
+      answer: q.answer,
+      analysis: q.analysis || undefined,
+      score: q.score,
+      tags: q.tags && q.tags.length ? q.tags : undefined
+    };
+    if (q.partial !== undefined) o.partial = q.partial;
+    if (q.blanks) o.blanks = q.blanks;
+    if (q.latex) o.latex = q.latex;
+    return o;
+  }
+
+  /* ---------------- 公式：把 $…$ 里的 LaTeX 变成能看的 HTML ----------------
+   * 不引 KaTeX / MathJax（离线单文件、要能 file:// 直接开），做一个够用的子集：
+   *   \frac{a}{b} → 上下两层；\sqrt[n]{a} → 根号；^{} _{} → sup / sub；
+   *   希腊字母与常见运算符换字符；\sin 这类只留函数名。
+   * 输出是 HTML 片段，调用方负责把非公式部分交给 esc()。
+   */
+
+  function escT(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  var TEX_SYM = {
+    alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', varepsilon: 'ε',
+    zeta: 'ζ', eta: 'η', theta: 'θ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ',
+    pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ', phi: 'φ', varphi: 'φ', chi: 'χ',
+    psi: 'ψ', omega: 'ω',
+    Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ', Pi: 'Π',
+    Sigma: 'Σ', Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω',
+    to: '→', rightarrow: '→', leftarrow: '←', Rightarrow: '⇒', Leftarrow: '⇐',
+    leftrightarrow: '↔', mapsto: '↦',
+    pm: '±', mp: '∓', times: '×', div: '÷', cdot: '·', ast: '∗',
+    leq: '≤', le: '≤', geq: '≥', ge: '≥', neq: '≠', ne: '≠',
+    approx: '≈', equiv: '≡', sim: '~', simeq: '≃', propto: '∝',
+    infty: '∞', partial: '∂', nabla: '∇', sum: '∑', prod: '∏',
+    int: '∫', iint: '∬', oint: '∮',
+    in: '∈', notin: '∉', subset: '⊂', subseteq: '⊆', cup: '∪', cap: '∩',
+    emptyset: '∅', forall: '∀', exists: '∃', therefore: '∴', because: '∵',
+    angle: '∠', perp: '⊥', parallel: '∥', degree: '°', circ: '°',
+    cdots: '⋯', ldots: '…', dots: '…', prime: '′',
+    quad: ' ', qquad: '  '
+  };
+
+  /** 取一个花括号组（支持嵌套），返回 [内容, 结束下标] */
+  function texGroup(src, i) {
+    while (i < src.length && /\s/.test(src[i])) i++;
+    if (src[i] !== '{') {
+      if (src[i] === '\\') {
+        var m = /^\\[a-zA-Z]+/.exec(src.slice(i));
+        var tok = m ? m[0] : src.slice(i, i + 2);
+        return [tok, i + tok.length];
+      }
+      return [src[i] || '', i + 1];
+    }
+    var depth = 0, start = i;
+    for (; i < src.length; i++) {
+      if (src[i] === '{') depth++;
+      else if (src[i] === '}') {
+        depth--;
+        if (!depth) return [src.slice(start + 1, i), i + 1];
+      }
+    }
+    return [src.slice(start + 1), src.length];
+  }
+
+  /** 命令里的可读纯文本（给 \text{} \mathrm{} 用） */
+  function corePlain(src) {
+    return String(src || '').replace(/\\[a-zA-Z]+/g, '').replace(/[{}]/g, '').trim();
+  }
+
+  function texRun(src) {
+    var out = '';
+    var i = 0;
+    while (i < src.length) {
+      var ch = src[i];
+
+      if (ch === '\\') {
+        var m = /^\\([a-zA-Z]+)/.exec(src.slice(i));
+        if (m) {
+          var name = m[1];
+          i += m[0].length;
+          if (name === 'frac' || name === 'dfrac' || name === 'tfrac') {
+            var fa = texGroup(src, i); i = fa[1];
+            var fb = texGroup(src, i); i = fb[1];
+            out += '<span class="frac"><span class="num">' + texRun(fa[0]) + '</span>' +
+              '<span class="den">' + texRun(fb[0]) + '</span></span>';
+            continue;
+          }
+          if (name === 'sqrt') {
+            var idx = '';
+            if (src[i] === '[') {
+              var close = src.indexOf(']', i);
+              if (close > 0) { idx = src.slice(i + 1, close); i = close + 1; }
+            }
+            var sg = texGroup(src, i); i = sg[1];
+            out += '<span class="sqrt">' + (idx ? '<sup class="idx">' + texRun(idx) + '</sup>' : '') +
+              '√<span class="rad">' + texRun(sg[0]) + '</span></span>';
+            continue;
+          }
+          if (name === 'text' || name === 'mathrm' || name === 'operatorname') {
+            var tg = texGroup(src, i); i = tg[1];
+            out += escT(corePlain(tg[0]));
+            continue;
+          }
+          if (name === 'left' || name === 'right' || name === 'big' || name === 'Big' ||
+              name === 'bigg' || name === 'Bigg') {
+            continue;
+          }
+          if (TEX_SYM[name] != null) { out += TEX_SYM[name]; continue; }
+          out += name;   // \sin \cos \lim \max …
+          continue;
+        }
+        var nxt = src[i + 1] || '';
+        if (TEX_SYM[nxt] != null) { out += TEX_SYM[nxt]; i += 2; continue; }
+        if (nxt === '\\') { out += '<br>'; i += 2; continue; }
+        if (nxt === ',' || nxt === ';' || nxt === ':' || nxt === '!') { i += 2; continue; }
+        if ('{}%_&#$'.indexOf(nxt) >= 0) { out += escT(nxt); i += 2; continue; }
+        i += 2;
+        continue;
+      }
+
+      if (ch === '^' || ch === '_') {
+        var tag = ch === '^' ? 'sup' : 'sub';
+        var gg = texGroup(src, i + 1);
+        i = gg[1];
+        out += '<' + tag + '>' + texRun(gg[0]) + '</' + tag + '>';
+        continue;
+      }
+      if (ch === '{') {
+        var gb = texGroup(src, i); i = gb[1];
+        out += texRun(gb[0]);
+        continue;
+      }
+      if (ch === '}') { i++; continue; }
+      if (ch === '~') { out += ' '; i++; continue; }
+      if (ch === '*') { i++; continue; }
+      out += escT(ch);
+      i++;
+    }
+    return out;
+  }
+
+  /** 一段 LaTeX → HTML（不包外层） */
+  function texHtml(src) {
+    return texRun(String(src == null ? '' : src));
+  }
+
+  /** 混排文本：$…$ 与 $$…$$ 里当公式，其余照原样转义 */
+  function mixHtml(text) {
+    var s = String(text == null ? '' : text);
+    var out = '';
+    var re = /\$\$([\s\S]+?)\$\$|\$([^$]+?)\$/g;
+    var last = 0;
+    var m;
+    while ((m = re.exec(s))) {
+      out += escT(s.slice(last, m.index));
+      var body = m[1] != null ? m[1] : m[2];
+      var block = m[1] != null;
+      out += '<span class="' + (block ? 'mblock' : 'm') + '">' + texHtml(body) + '</span>';
+      last = m.index + m[0].length;
+    }
+    out += escT(s.slice(last));
+    return out;
+  }
+
+  /** 把公式摘成纯文本（导出 / 搜索 / 无障碍朗读用） */
+  function stripTex(text) {
+    var s = String(text == null ? '' : text).replace(/\$\$([\s\S]+?)\$\$|\$([^$]+?)\$/g,
+      function (_, a, b) {
+        var body = String(a != null ? a : b);
+        // 纯文本化之前先把分式写成 a/b、根号写成 √(…)，不然分子分母会粘成一串数字
+        body = body
+          .replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '$1/$2')
+          .replace(/\\sqrt\s*\{([^{}]*)\}/g, '√($1)');
+        return ' ' + texHtml(body).replace(/<[^>]+>/g, '') + ' ';
+      });
+    return s.replace(/\s+/g, ' ').trim();
+  }
+
+  return {
+    SCHEMA, TYPES, TYPE_ORDER,
+    str, norm, normLoose, toNumber, judgeValue, splitKeys, keysToLetters,
+    answerOf, maxScore, partialOf, grade,
+    shuffle, pickQuestions,
+    uid, normalizeQuestion, normalizeBank, countTypes, diffCounts, mergeBank,
+    summarize, fmtDuration,
+    parseText, parseJSONLoose, bankFromJSON, toPlain,
+    texHtml, mixHtml, stripTex
+  };
+});

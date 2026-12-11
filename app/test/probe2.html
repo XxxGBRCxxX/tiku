@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>probe2</title></head>
+<body>
+<div id="app"></div><nav class="tabbar"><button class="tab" data-tab="home">x</button></nav>
+<div id="toast" class="toast"></div><div id="modalWrap"><div id="modalBox"></div></div>
+<pre id="out">start</pre>
+<script src="../assets/zip.js"></script>
+<script src="../assets/docx.js"></script>
+<script src="../assets/bank-core.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/practice.js"></script>
+<script>
+var out = [], TK = window.TK, C = window.TikuCore;
+function say(s) { out.push(s); document.getElementById('out').textContent = out.join('\n'); }
+try {
+  var b = C.parseText('一、单项选择题\n1. 下列哪个是气体常数？A. 8.314 B. 9.8 C. 3.14 D. 1.0\n答案：A', '探针题库');
+  TK.state().banks.push(b); TK.save(true);
+  say('bank id=' + b.id + ' q=' + b.questions.length + ' type=' + b.questions[0].type + ' opts=' + (b.questions[0].options || []).length);
+  try {
+    TK.startSession({ bankId: b.id, mode: 'practice', feedback: 'per' });
+    say('startSession OK, view=' + TK.route().view + ' appLen=' + document.getElementById('app').innerHTML.length);
+    say('in-quiz=' + document.body.classList.contains('in-quiz'));
+  } catch (e) { say('startSession THROW: ' + e.message + '\n' + (e.stack || '').split('\n').slice(0, 6).join('\n')); }
+} catch (e) { say('outer THROW: ' + e.message); }
+</script>
+</body></html>

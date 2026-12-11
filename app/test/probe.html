@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>probe</title></head>
+<body>
+<div id="app"></div><nav class="tabbar"><button class="tab" data-tab="home">x</button></nav>
+<div id="toast" class="toast"></div><div id="modalWrap"><div id="modalBox"></div></div>
+<pre id="out">start</pre>
+<script>window.onerror = function (m, s, l, c) { document.getElementById('out').textContent += '\nERR ' + m + ' @' + l + ':' + c; };</script>
+<script src="../assets/zip.js"></script>
+<script src="../assets/docx.js"></script>
+<script src="../assets/bank-core.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/practice.js"></script>
+<script>
+var out = [];
+try { localStorage.setItem('probe', '1'); out.push('localStorage OK'); } catch (e) { out.push('localStorage FAIL ' + e.name); }
+out.push('TikuCore=' + typeof window.TikuCore + ' Ciku=' + typeof window.Ciku);
+out.push('TK=' + typeof window.TK);
+out.push('CXZ_DOCX=' + typeof window.CXZ_DOCX + ' CXZ_ZIP=' + typeof window.CXZ_ZIP);
+out.push('appHTML=' + document.getElementById('app').innerHTML.length);
+out.push('VIEWS=' + (window.TK ? Object.keys(window.TK.VIEWS).join(',') : '-'));
+document.getElementById('out').textContent = out.join('\n');
+</script>
+</body></html>

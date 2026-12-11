@@ -1,0 +1,19 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>probe3</title></head><body>
+<div id="app"></div><nav class="tabbar"><button class="tab" data-tab="home">x</button></nav>
+<div id="toast" class="toast"></div><div id="modalWrap"><div id="modalBox"></div></div>
+<pre id="out">start</pre>
+<script src="../assets/zip.js"></script><script src="../assets/docx.js"></script>
+<script src="../assets/bank-core.js"></script><script src="../assets/app.js"></script>
+<script src="../assets/practice.js"></script>
+<script>
+var out=[],TK=window.TK,C=window.TikuCore;
+function say(s){out.push(s);document.getElementById('out').textContent=out.join('\n');}
+var b=C.normalizeBank(C.parseText('一、单项选择题\n1. 下列哪个是气体常数？A. 8.314 B. 9.8 C. 3.14 D. 1.0\n答案：A\n2. 判断：水的沸点在标准压力下是 100 ℃。\n答案：对','P'),'P');
+TK.state().banks.push(b);TK.save(true);
+TK.startSession({bankId:b.id,mode:'practice',feedback:'per'});
+say('q count='+document.querySelectorAll('.dot').length);
+say('jump='+document.querySelectorAll('[data-act="jump"]').length);
+var h=document.getElementById('app').innerHTML;
+say('has data-i: '+/data-i=/.test(h));
+say(h.slice(-700));
+</script></body></html>

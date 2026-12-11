@@ -1,0 +1,84 @@
+# 刷题宝典（tiku）
+
+题库自己传、记录只留本机的刷题站。一个 `index.html` 打开就能用，不联网也能跑；数据全在浏览器的
+`localStorage` 里，没有账号、没有服务器。
+
+在线版：<https://XxxGBRCxxX.github.io/tiku/>（代码就在这个主页仓库的 `tiku/` 目录里）
+本地版：双击 `app/index.html`
+
+![题库页](docs/screenshots/01-bank.png)
+
+## 有什么
+
+- **题库**：导入 `.json` / 粘贴 JSON / 直接选 `.docx`（浏览器里解 zip 抽 XML），导入后可命名、改名、删除、重新导入覆盖。
+- **抽题**：随机抽题能按题型分别设数量（单选 10、判断 5、多选 3……），也可以整份顺序刷。
+- **作答**：单选 / 多选 / 判断 / 填空 / 简答五种；多选支持 1/4 半分与部分给分，填空按空判、支持同义候选。
+- **两种判分时机**：练习模式选完立刻判对错；考试模式交卷后统一出分，可设限时。
+- **背题**：先看题，答案折叠着，点开才出。
+- **错题 / 收藏**：自动记账，可单独刷错题。
+- **统计**：练习次数、累计题数、平均分、正确率，按题库分组 + 最近 20 次明细。
+- **编辑器**：增删改题、改选项、设置正确选项与分值、写解析。
+- **公式**：题库里写 LaTeX（`$\frac{\sin 3x}{2x}$`），页面上直接显示成真分式、根号、上下标。
+- **Word 互转**：题库导出成排好版的 Word；Word 也能直接导入成题库。
+
+## 目录
+
+```
+app/index.html            应用本体（单页）
+app/assets/app.js         题库管理、导入导出、提示词、统计
+app/assets/practice.js    练习 / 考试 / 背题 / 结果页 / 题库编辑器
+app/assets/bank-core.js   纯逻辑：解析、判分、抽题、统计、LaTeX 渲染（无 DOM，可单独跑）
+app/assets/zip.js         最小 zip 读写（读 docx 用）
+app/assets/docx.js        最小 docx 读写（导出 Word、导入 Word 用）
+app/assets/style.css      样式（浅色/深色两套）
+app/test/selftest.html    自检台，浏览器打开就跑
+banks/*.json              五科期末题库（见 docs/复习资料索引.md）
+docs/review/*.md|*.docx   五科复习资料
+tools/tiku-cli.js         命令行：md↔docx、json↔docx、校验题库
+```
+
+## 题库格式
+
+一个题库一个 JSON 文件，最小可用形态：
+
+```json
+{
+  "schema": "tiku.bank/1",
+  "name": "高等数学B · 期末冲刺",
+  "subject": "数学",
+  "questions": [
+    { "type": "single", "stem": "当 $x\\to 0$ 时，$\\lim\\frac{\\sin 3x}{2x}$ 等于（ ）。",
+      "options": [{"key":"A","text":"0"},{"key":"B","text":"1"},{"key":"C","text":"3/2"},{"key":"D","text":"不存在"}],
+      "answer": "C", "analysis": "等价无穷小 $\\sin 3x\\sim 3x$，故极限为 $3/2$。", "score": 3 }
+  ]
+}
+```
+
+完整字段与判分规则见 [docs/题库格式.md](docs/题库格式.md)。
+
+## 和超星导出助手配合
+
+`tools/07-chaoxing-exporter`（v1.6.0 起）能直接把学习通的整页题目导成**同一套**题库 JSON：
+`读取本页 → 队列与设置 → 格式选「题库 JSON」→ 导出`，得到的文件在本站「导入 / 新建题库」里一拖就能刷。
+
+## 复习资料
+
+五科复习资料（数学 / 化学 / 英语 / 思政 / 人工智能）在 `docs/review/`，每科一份 Markdown + 一份排好版的
+Word；重点用【重点】、易错用【易错】、易混用【易混】标出，化学与数学每章带例题。索引见
+[docs/复习资料索引.md](docs/复习资料索引.md)。
+
+## 自检
+
+浏览器打开 `app/test/selftest.html`，全绿为过（当前 36 项：解析、判分、抽题、统计、LaTeX 渲染、docx 往返）。
+命令行侧：
+
+```
+node tools/tiku-cli.js check banks/math.json      # 题库校验
+node tools/tiku-cli.js all                        # md → docx、json → docx 全量重出
+node tools/tiku-cli.js docx2bank docs/review/x.docx  # Word → 题库
+```
+
+## 隐私
+
+没有后端。题库、作答记录、错题、收藏、统计全部在 `localStorage`（键 `tiku.state.v1`），
+清浏览器数据就没了；想换设备就自己把 JSON 搬过去。
