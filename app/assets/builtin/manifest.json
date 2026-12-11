@@ -1,0 +1,47 @@
+[
+  {
+    "id": "ai",
+    "name": "人工智能导论 期末题库",
+    "subject": "人工智能",
+    "n": 36,
+    "chapters": 9,
+    "tags": 12,
+    "file": "ai.json"
+  },
+  {
+    "id": "math",
+    "name": "高等数学B（同济八版）期末题库",
+    "subject": "数学",
+    "n": 48,
+    "chapters": 6,
+    "tags": 11,
+    "file": "math.json"
+  },
+  {
+    "id": "english",
+    "name": "大学英语综合教程2 期末题库",
+    "subject": "英语",
+    "n": 48,
+    "chapters": 5,
+    "tags": 5,
+    "file": "english.json"
+  },
+  {
+    "id": "politics",
+    "name": "思想道德与法治（2023版）期末题库",
+    "subject": "思政",
+    "n": 48,
+    "chapters": 7,
+    "tags": 7,
+    "file": "politics.json"
+  },
+  {
+    "id": "chem",
+    "name": "大学化学（无机及分析化学）期末题库",
+    "subject": "化学",
+    "n": 48,
+    "chapters": 12,
+    "tags": 14,
+    "file": "chem.json"
+  }
+]

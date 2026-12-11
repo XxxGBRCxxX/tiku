@@ -1,0 +1,1180 @@
+{
+  "name": "高等数学B（同济八版）期末题库",
+  "subject": "数学",
+  "questions": [
+    {
+      "type": "single",
+      "stem": "极限 $\\lim_{x\\to 0}\\frac{\\sin 3x}{2x}$ 的值是（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "$\\frac{3}{2}$"
+        },
+        {
+          "key": "B",
+          "text": "$\\frac{2}{3}$"
+        },
+        {
+          "key": "C",
+          "text": "$3$"
+        },
+        {
+          "key": "D",
+          "text": "$0$"
+        }
+      ],
+      "answer": "A",
+      "analysis": "利用重要极限 $\\lim_{x\\to 0}\\frac{\\sin 3x}{3x}=1$，原式 $=\\frac{3}{2}\\cdot\\frac{\\sin 3x}{3x}\\to\\frac{3}{2}$。注意分母必须与 $\\sin$ 后面的量一致，若写成 $\\frac{\\sin 3x}{x}$ 才是 3。",
+      "score": 3,
+      "chapter": "第一章 函数与极限",
+      "tags": [
+        "极限与连续"
+      ],
+      "id": "math-q001"
+    },
+    {
+      "type": "single",
+      "stem": "极限 $\\lim_{x\\to\\infty}\\frac{2x^2+3x-1}{x^2-x+2}$ 等于（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "$2$"
+        },
+        {
+          "key": "B",
+          "text": "$1$"
+        },
+        {
+          "key": "C",
+          "text": "$0$"
+        },
+        {
+          "key": "D",
+          "text": "不存在"
+        }
+      ],
+      "answer": "A",
+      "analysis": "分子分母同除以 $x^2$，得 $\\frac{2+\\frac{3}{x}-\\frac{1}{x^2}}{1-\\frac{1}{x}+\\frac{2}{x^2}}\\to 2$。同次幂多项式之比的极限等于最高次项系数之比。",
+      "score": 3,
+      "chapter": "第一章 函数与极限",
+      "tags": [
+        "极限与连续"
+      ],
+      "id": "math-q002"
+    },
+    {
+      "type": "single",
+      "stem": "当 $x\\to 0$ 时，与 $x$ 等价的无穷小是（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "$1-\\cos x$"
+        },
+        {
+          "key": "B",
+          "text": "$\\tan x-\\sin x$"
+        },
+        {
+          "key": "C",
+          "text": "$\\ln(1+x)$"
+        },
+        {
+          "key": "D",
+          "text": "$e^x-1-x$"
+        }
+      ],
+      "answer": "C",
+      "analysis": "由等价无穷小表 $\\ln(1+x)\\sim x$。其余三项：$1-\\cos x\\sim\\frac{x^2}{2}$，$\\tan x-\\sin x\\sim\\frac{x^3}{2}$，$e^x-1-x\\sim\\frac{x^2}{2}$，都不是与 $x$ 等价。",
+      "score": 3,
+      "chapter": "第一章 函数与极限",
+      "tags": [
+        "极限与连续"
+      ],
+      "id": "math-q003"
+    },
+    {
+      "type": "single",
+      "stem": "点 $x=2$ 是函数 $f(x)=\\frac{x^2-1}{x^2-3x+2}$ 的（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "可去间断点"
+        },
+        {
+          "key": "B",
+          "text": "跳跃间断点"
+        },
+        {
+          "key": "C",
+          "text": "无穷间断点"
+        },
+        {
+          "key": "D",
+          "text": "振荡间断点"
+        }
+      ],
+      "answer": "C",
+      "analysis": "分母因式分解为 $(x-1)(x-2)$。$x\\to 2$ 时分子趋于 $3$、分母趋于 $0$，函数值的绝对值趋于无穷，故为无穷间断点（第二类）。而 $x=1$ 处约分后极限为 $-2$，那是可去间断点。",
+      "score": 3,
+      "chapter": "第一章 函数与极限",
+      "tags": [
+        "函数与极限"
+      ],
+      "id": "math-q004"
+    },
+    {
+      "type": "single",
+      "stem": "极限 $\\lim_{x\\to 0}(1+2x)^{\\frac{1}{x}}$ 等于（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "$e$"
+        },
+        {
+          "key": "B",
+          "text": "$e^2$"
+        },
+        {
+          "key": "C",
+          "text": "$2e$"
+        },
+        {
+          "key": "D",
+          "text": "$1$"
+        }
+      ],
+      "answer": "B",
+      "analysis": "这是 $1^\\infty$ 型。凑成 $(1+2x)^{\\frac{1}{2x}\\cdot 2}\\to e^2$。通式：$\\lim_{x\\to 0}(1+ax)^{\\frac{1}{x}}=e^a$。",
+      "score": 3,
+      "chapter": "第一章 函数与极限",
+      "tags": [
+        "极限与连续"
+      ],
+      "id": "math-q005"
+    },
+    {
+      "type": "single",
+      "stem": "函数 $f(x)=|x|$ 在 $x=0$ 处（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "连续且可导"
+        },
+        {
+          "key": "B",
+          "text": "连续但不可导"
+        },
+        {
+          "key": "C",
+          "text": "可导但不连续"
+        },
+        {
+          "key": "D",
+          "text": "既不连续也不可导"
+        }
+      ],
+      "answer": "B",
+      "analysis": "$|x|$ 在 $x=0$ 处连续。但左导数为 $\\lim_{x\\to 0^-}\\frac{|x|-0}{x}=-1$，右导数为 $1$，左右导数不相等，故不可导。可导必连续，连续不一定可导，这是经典反例。",
+      "score": 3,
+      "chapter": "第一章 函数与极限",
+      "tags": [
+        "函数与极限"
+      ],
+      "id": "math-q006"
+    },
+    {
+      "type": "single",
+      "stem": "函数 $y=x^x$（$x>0$）的导数是（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "$x^x$"
+        },
+        {
+          "key": "B",
+          "text": "$x^x\\ln x$"
+        },
+        {
+          "key": "C",
+          "text": "$x^x(\\ln x+1)$"
+        },
+        {
+          "key": "D",
+          "text": "$x\\cdot x^{x-1}$"
+        }
+      ],
+      "answer": "C",
+      "analysis": "幂指函数必须用对数求导法：$\\ln y=x\\ln x$，两边求导得 $\\frac{y'}{y}=\\ln x+1$，故 $y'=x^x(\\ln x+1)$。不能套幂函数公式 $x^{n}$ 求导，因为指数也是变量。",
+      "score": 3,
+      "chapter": "第二章 导数与微分",
+      "tags": [
+        "导数"
+      ],
+      "id": "math-q007"
+    },
+    {
+      "type": "single",
+      "stem": "曲线 $y=x^3$ 在点 $(1,1)$ 处切线的斜率为（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "$1$"
+        },
+        {
+          "key": "B",
+          "text": "$2$"
+        },
+        {
+          "key": "C",
+          "text": "$3$"
+        },
+        {
+          "key": "D",
+          "text": "$0$"
+        }
+      ],
+      "answer": "C",
+      "analysis": "$y'=3x^2$，在 $x=1$ 处 $y'=3$，即切线斜率。切线方程为 $y-1=3(x-1)$。",
+      "score": 3,
+      "chapter": "第二章 导数与微分",
+      "tags": [
+        "导数"
+      ],
+      "id": "math-q008"
+    },
+    {
+      "type": "single",
+      "stem": "设 $x=t^2$，$y=t^3$，则 $\\frac{dy}{dx}$ 在 $t=1$ 处的值为（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "$\\frac{3}{2}$"
+        },
+        {
+          "key": "B",
+          "text": "$\\frac{2}{3}$"
+        },
+        {
+          "key": "C",
+          "text": "$3$"
+        },
+        {
+          "key": "D",
+          "text": "$\\frac{3}{4}$"
+        }
+      ],
+      "answer": "A",
+      "analysis": "参数方程求导 $\\frac{dy}{dx}=\\frac{dy/dt}{dx/dt}=\\frac{3t^2}{2t}=\\frac{3t}{2}$，代入 $t=1$ 得 $\\frac{3}{2}$。",
+      "score": 3,
+      "chapter": "第二章 导数与微分",
+      "tags": [
+        "导数与微分"
+      ],
+      "id": "math-q009"
+    },
+    {
+      "type": "single",
+      "stem": "函数 $f(x)=x^3-3x$ 的极大值点是（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "$x=1$"
+        },
+        {
+          "key": "B",
+          "text": "$x=-1$"
+        },
+        {
+          "key": "C",
+          "text": "$x=0$"
+        },
+        {
+          "key": "D",
+          "text": "不存在"
+        }
+      ],
+      "answer": "B",
+      "analysis": "$f'(x)=3x^2-3=3(x-1)(x+1)$，驻点 $x=\\pm 1$；$f''(x)=6x$。$f''(-1)=-6<0$，故 $x=-1$ 为极大值点（极大值 $f(-1)=2$）；$f''(1)=6>0$，$x=1$ 为极小值点。",
+      "score": 3,
+      "chapter": "第二章 导数与微分",
+      "tags": [
+        "导数与微分"
+      ],
+      "id": "math-q010"
+    },
+    {
+      "type": "single",
+      "stem": "极限 $\\lim_{x\\to 0}\\frac{e^x-1-x}{x^2}$ 等于（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "$0$"
+        },
+        {
+          "key": "B",
+          "text": "$\\frac{1}{2}$"
+        },
+        {
+          "key": "C",
+          "text": "$1$"
+        },
+        {
+          "key": "D",
+          "text": "$2$"
+        }
+      ],
+      "answer": "B",
+      "analysis": "$\\frac{0}{0}$ 型，连用两次洛必达：$\\frac{e^x-1}{2x}\\to\\frac{e^x}{2}\\to\\frac{1}{2}$。也可用泰勒展开 $e^x=1+x+\\frac{x^2}{2}+o(x^2)$。",
+      "score": 3,
+      "chapter": "第二章 导数与微分",
+      "tags": [
+        "极限与连续"
+      ],
+      "id": "math-q011"
+    },
+    {
+      "type": "single",
+      "stem": "曲线 $y=\\frac{x^2}{x-1}$ 的垂直渐近线是（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "$x=0$"
+        },
+        {
+          "key": "B",
+          "text": "$x=1$"
+        },
+        {
+          "key": "C",
+          "text": "$y=1$"
+        },
+        {
+          "key": "D",
+          "text": "不存在垂直渐近线"
+        }
+      ],
+      "answer": "B",
+      "analysis": "$x\\to 1$ 时分母趋于 0、分子趋于 1，函数值趋于无穷，故 $x=1$ 为垂直渐近线。该曲线还有斜渐近线 $y=x+1$（由 $x^2=(x-1)(x+1)+1$ 得到）。",
+      "score": 3,
+      "chapter": "第二章 导数与微分",
+      "tags": [
+        "极限与连续"
+      ],
+      "id": "math-q012"
+    },
+    {
+      "type": "single",
+      "stem": "函数 $f(x)=x^2$ 在区间 $[0,1]$ 上满足拉格朗日中值定理结论的 $\\xi$ 是（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "$\\frac{1}{4}$"
+        },
+        {
+          "key": "B",
+          "text": "$\\frac{1}{3}$"
+        },
+        {
+          "key": "C",
+          "text": "$\\frac{1}{2}$"
+        },
+        {
+          "key": "D",
+          "text": "$1$"
+        }
+      ],
+      "answer": "C",
+      "analysis": "定理给出 $f(1)-f(0)=f'(\\xi)(1-0)$，即 $1=2\\xi$，解得 $\\xi=\\frac{1}{2}$，且确实落在 $(0,1)$ 内。",
+      "score": 3,
+      "chapter": "第二章 导数与微分",
+      "tags": [
+        "中值定理"
+      ],
+      "id": "math-q013"
+    },
+    {
+      "type": "single",
+      "stem": "不定积分 $\\int\\frac{1}{x}dx$ 等于（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "$\\ln x+C$"
+        },
+        {
+          "key": "B",
+          "text": "$\\ln|x|+C$"
+        },
+        {
+          "key": "C",
+          "text": "$-\\frac{1}{x^2}+C$"
+        },
+        {
+          "key": "D",
+          "text": "$\\frac{1}{x}+C$"
+        }
+      ],
+      "answer": "B",
+      "analysis": "必须加绝对值，因为 $x<0$ 时 $(\\ln(-x))'=\\frac{1}{x}$ 也成立。只写 $\\ln x+C$ 就把定义域限制在 $x>0$，是常见失分点。",
+      "score": 3,
+      "chapter": "第三章 不定积分与定积分",
+      "tags": [
+        "积分"
+      ],
+      "id": "math-q014"
+    },
+    {
+      "type": "single",
+      "stem": "不定积分 $\\int x e^{x^2}dx$ 等于（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "$\\frac{1}{2}e^{x^2}+C$"
+        },
+        {
+          "key": "B",
+          "text": "$e^{x^2}+C$"
+        },
+        {
+          "key": "C",
+          "text": "$2e^{x^2}+C$"
+        },
+        {
+          "key": "D",
+          "text": "$xe^{x^2}+C$"
+        }
+      ],
+      "answer": "A",
+      "analysis": "凑微分：$x dx=\\frac{1}{2}d(x^2)$，故原式 $=\\frac{1}{2}\\int e^{x^2}d(x^2)=\\frac{1}{2}e^{x^2}+C$。求导验证 $(\\frac{1}{2}e^{x^2})'=xe^{x^2}$，正确。",
+      "score": 3,
+      "chapter": "第三章 不定积分与定积分",
+      "tags": [
+        "积分"
+      ],
+      "id": "math-q015"
+    },
+    {
+      "type": "single",
+      "stem": "不定积分 $\\int\\ln x\\,dx$ 等于（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "$\\frac{1}{x}+C$"
+        },
+        {
+          "key": "B",
+          "text": "$x\\ln x-x+C$"
+        },
+        {
+          "key": "C",
+          "text": "$x\\ln x+x+C$"
+        },
+        {
+          "key": "D",
+          "text": "$\\frac{(\\ln x)^2}{2}+C$"
+        }
+      ],
+      "answer": "B",
+      "analysis": "分部积分，取 $u=\\ln x$，$dv=dx$，则 $v=x$：$\\int\\ln x\\,dx=x\\ln x-\\int x\\cdot\\frac{1}{x}dx=x\\ln x-x+C$。",
+      "score": 3,
+      "chapter": "第三章 不定积分与定积分",
+      "tags": [
+        "积分"
+      ],
+      "id": "math-q016"
+    },
+    {
+      "type": "single",
+      "stem": "定积分 $\\int_{-1}^{1}(x^3+x)dx$ 等于（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "$0$"
+        },
+        {
+          "key": "B",
+          "text": "$1$"
+        },
+        {
+          "key": "C",
+          "text": "$2$"
+        },
+        {
+          "key": "D",
+          "text": "$\\frac{1}{2}$"
+        }
+      ],
+      "answer": "A",
+      "analysis": "$x^3+x$ 是奇函数，在对称区间 $[-1,1]$ 上的定积分为 0。若硬算：$[\\frac{x^4}{4}+\\frac{x^2}{2}]_{-1}^{1}=(\\frac{1}{4}+\\frac{1}{2})-(\\frac{1}{4}+\\frac{1}{2})=0$。",
+      "score": 3,
+      "chapter": "第三章 不定积分与定积分",
+      "tags": [
+        "积分"
+      ],
+      "id": "math-q017"
+    },
+    {
+      "type": "single",
+      "stem": "$\\frac{d}{dx}\\int_0^{x^2}\\sin t\\,dt$ 等于（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "$\\sin x^2$"
+        },
+        {
+          "key": "B",
+          "text": "$2x\\sin x^2$"
+        },
+        {
+          "key": "C",
+          "text": "$\\cos x^2$"
+        },
+        {
+          "key": "D",
+          "text": "$2x\\cos x^2$"
+        }
+      ],
+      "answer": "B",
+      "analysis": "上限是 $x$ 的函数，须用链式法则：$\\Phi'(x)=\\sin(x^2)\\cdot(x^2)'=2x\\sin x^2$。漏乘 $2x$ 只写 $\\sin x^2$ 是最常见的错误。",
+      "score": 3,
+      "chapter": "第三章 不定积分与定积分",
+      "tags": [
+        "不定积分与定积分"
+      ],
+      "id": "math-q018"
+    },
+    {
+      "type": "single",
+      "stem": "由曲线 $y=x^2$、直线 $x=1$ 与 $x$ 轴围成的图形面积是（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "$\\frac{1}{2}$"
+        },
+        {
+          "key": "B",
+          "text": "$\\frac{1}{3}$"
+        },
+        {
+          "key": "C",
+          "text": "$\\frac{1}{4}$"
+        },
+        {
+          "key": "D",
+          "text": "$1$"
+        }
+      ],
+      "answer": "B",
+      "analysis": "$S=\\int_0^1 x^2dx=[\\frac{x^3}{3}]_0^1=\\frac{1}{3}$。",
+      "score": 3,
+      "chapter": "第三章 不定积分与定积分",
+      "tags": [
+        "积分"
+      ],
+      "id": "math-q019"
+    },
+    {
+      "type": "single",
+      "stem": "反常积分 $\\int_1^{+\\infty}\\frac{1}{x^2}dx$（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "发散"
+        },
+        {
+          "key": "B",
+          "text": "收敛于 $1$"
+        },
+        {
+          "key": "C",
+          "text": "收敛于 $\\frac{1}{2}$"
+        },
+        {
+          "key": "D",
+          "text": "收敛于 $0$"
+        }
+      ],
+      "answer": "B",
+      "analysis": "$\\int_1^{+\\infty}x^{-2}dx=[-\\frac{1}{x}]_1^{+\\infty}=0-(-1)=1$，收敛。对照结论：$\\int_1^{+\\infty}\\frac{1}{x^p}dx$ 在 $p>1$ 时收敛。",
+      "score": 3,
+      "chapter": "第三章 不定积分与定积分",
+      "tags": [
+        "积分"
+      ],
+      "id": "math-q020"
+    },
+    {
+      "type": "single",
+      "stem": "微分方程 $y'=2xy$ 的通解是（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "$y=Ce^{x^2}$"
+        },
+        {
+          "key": "B",
+          "text": "$y=e^{x^2}+C$"
+        },
+        {
+          "key": "C",
+          "text": "$y=Cx^2$"
+        },
+        {
+          "key": "D",
+          "text": "$y=Ce^{-x^2}$"
+        }
+      ],
+      "answer": "A",
+      "analysis": "可分离变量：$\\frac{dy}{y}=2x\\,dx$，积分得 $\\ln|y|=x^2+C_1$，取指数得 $y=Ce^{x^2}$。",
+      "score": 3,
+      "chapter": "第四章 微分方程",
+      "tags": [
+        "微分方程"
+      ],
+      "id": "math-q021"
+    },
+    {
+      "type": "single",
+      "stem": "微分方程 $y''-3y'+2y=0$ 的通解是（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "$y=C_1e^x+C_2e^{2x}$"
+        },
+        {
+          "key": "B",
+          "text": "$y=C_1e^{-x}+C_2e^{-2x}$"
+        },
+        {
+          "key": "C",
+          "text": "$y=(C_1+C_2x)e^x$"
+        },
+        {
+          "key": "D",
+          "text": "$y=e^x(C_1\\cos 2x+C_2\\sin 2x)$"
+        }
+      ],
+      "answer": "A",
+      "analysis": "特征方程 $r^2-3r+2=0$，即 $(r-1)(r-2)=0$，两个不等实根 $1$ 与 $2$，故通解为 $C_1e^x+C_2e^{2x}$。",
+      "score": 3,
+      "chapter": "第四章 微分方程",
+      "tags": [
+        "微分方程"
+      ],
+      "id": "math-q022"
+    },
+    {
+      "type": "multiple",
+      "stem": "下列极限等式中正确的是（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "$\\lim_{x\\to 0}\\frac{\\sin x}{x}=1$"
+        },
+        {
+          "key": "B",
+          "text": "$\\lim_{x\\to\\infty}(1+\\frac{1}{x})^x=e$"
+        },
+        {
+          "key": "C",
+          "text": "$\\lim_{x\\to 0}(1+x)^{\\frac{1}{x}}=1$"
+        },
+        {
+          "key": "D",
+          "text": "$\\lim_{x\\to 0}\\frac{\\cos x}{x}=0$"
+        }
+      ],
+      "answer": "AB",
+      "analysis": "A、B 是两个重要极限。C 的值是 $e$，不是 1。D 中分子趋于 1、分母趋于 0，极限为无穷，不存在。",
+      "partial": "1/4",
+      "score": 4,
+      "chapter": "第四章 微分方程",
+      "tags": [
+        "极限与连续"
+      ],
+      "id": "math-q023"
+    },
+    {
+      "type": "multiple",
+      "stem": "下列函数在 $x=0$ 处可导的是（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "$\\sin x$"
+        },
+        {
+          "key": "B",
+          "text": "$e^x$"
+        },
+        {
+          "key": "C",
+          "text": "$|x|$"
+        },
+        {
+          "key": "D",
+          "text": "$x^2\\sin\\frac{1}{x}$（$x$ 不为 0），补充定义 $f(0)=0$"
+        }
+      ],
+      "answer": "ABD",
+      "analysis": "A、B 是初等函数，处处可导。C 左右导数分别为 $-1$ 与 $1$，不可导。D 用定义：$\\lim_{x\\to 0}\\frac{x^2\\sin\\frac{1}{x}}{x}=\\lim_{x\\to 0}x\\sin\\frac{1}{x}=0$，故可导且导数为 0。",
+      "partial": "1/4",
+      "score": 4,
+      "chapter": "第五章 综合复习",
+      "tags": [
+        "综合复习"
+      ],
+      "id": "math-q024"
+    },
+    {
+      "type": "multiple",
+      "stem": "关于函数 $f(x)=x^3-3x^2+1$，下列说法正确的是（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "在区间 $(0,2)$ 内单调减少"
+        },
+        {
+          "key": "B",
+          "text": "在 $x=0$ 处取极大值 $1$"
+        },
+        {
+          "key": "C",
+          "text": "点 $(1,-1)$ 是曲线的拐点"
+        },
+        {
+          "key": "D",
+          "text": "极小值为 $1$"
+        }
+      ],
+      "answer": "ABC",
+      "analysis": "$f'(x)=3x(x-2)$，在 $(0,2)$ 上为负，单调减；$x=0$ 处由正变负，取极大值 $f(0)=1$；$f''(x)=6(x-1)$，$x=1$ 两侧变号，拐点为 $(1,f(1))=(1,-1)$。极小值为 $f(2)=8-12+1=-3$，不是 1，故 D 错。",
+      "partial": "1/4",
+      "score": 4,
+      "chapter": "第五章 综合复习",
+      "tags": [
+        "综合复习"
+      ],
+      "id": "math-q025"
+    },
+    {
+      "type": "multiple",
+      "stem": "下列不定积分计算正确的是（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "$\\int x^{-2}dx=-\\frac{1}{x}+C$"
+        },
+        {
+          "key": "B",
+          "text": "$\\int\\cos x\\,dx=-\\sin x+C$"
+        },
+        {
+          "key": "C",
+          "text": "$\\int e^{2x}dx=\\frac{1}{2}e^{2x}+C$"
+        },
+        {
+          "key": "D",
+          "text": "$\\int\\frac{1}{\\sqrt{x}}dx=2\\sqrt{x}+C$"
+        }
+      ],
+      "answer": "ACD",
+      "analysis": "A 由幂函数公式 $\\frac{x^{-1}}{-1}+C$ 得到，正确。C、D 求导验证均正确。B 错：$\\int\\cos x\\,dx=\\sin x+C$，符号搞反了，这是最容易记错的一行。",
+      "partial": "1/4",
+      "score": 4,
+      "chapter": "第五章 综合复习",
+      "tags": [
+        "积分"
+      ],
+      "id": "math-q026"
+    },
+    {
+      "type": "multiple",
+      "stem": "关于定积分，下列说法正确的是（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "$\\int_a^b f(x)dx=-\\int_b^a f(x)dx$"
+        },
+        {
+          "key": "B",
+          "text": "$\\int_{-1}^{1}x^2dx=0$"
+        },
+        {
+          "key": "C",
+          "text": "奇函数在对称区间 $[-a,a]$ 上的定积分为 $0$"
+        },
+        {
+          "key": "D",
+          "text": "$\\int_0^1 2x\\,dx=1$"
+        }
+      ],
+      "answer": "ACD",
+      "analysis": "A 是上下限对调的性质；C 是奇函数在对称区间上的性质；D 直接算得 $[x^2]_0^1=1$。B 错：$x^2$ 是偶函数，$\\int_{-1}^{1}x^2dx=\\frac{2}{3}$，不为 0。",
+      "partial": "1/4",
+      "score": 4,
+      "chapter": "第五章 综合复习",
+      "tags": [
+        "积分"
+      ],
+      "id": "math-q027"
+    },
+    {
+      "type": "multiple",
+      "stem": "当 $x\\to 0$ 时，下列说法正确的是（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "$x^2$ 是 $x$ 的高阶无穷小"
+        },
+        {
+          "key": "B",
+          "text": "$\\sin x$ 与 $x$ 是等价无穷小"
+        },
+        {
+          "key": "C",
+          "text": "$\\sqrt{x}$ 是 $x$ 的低阶无穷小"
+        },
+        {
+          "key": "D",
+          "text": "$\\tan x-\\sin x$ 与 $x^2$ 是等价无穷小"
+        }
+      ],
+      "answer": "ABC",
+      "analysis": "A：$\\frac{x^2}{x}=x\\to 0$，正确。B：$\\frac{\\sin x}{x}\\to 1$，正确。C：$\\frac{\\sqrt{x}}{x}=\\frac{1}{\\sqrt{x}}\\to\\infty$，正确。D 错：$\\tan x-\\sin x\\sim\\frac{x^3}{2}$，它是 $x^2$ 的高阶无穷小，两者不等价。",
+      "partial": "1/4",
+      "score": 4,
+      "chapter": "第五章 综合复习",
+      "tags": [
+        "综合复习"
+      ],
+      "id": "math-q028"
+    },
+    {
+      "type": "multiple",
+      "stem": "关于微分方程的解法，下列说法正确的是（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "$y'=f(x)g(y)$ 可用分离变量法求解"
+        },
+        {
+          "key": "B",
+          "text": "一阶线性方程 $y'+P(x)y=Q(x)$ 可用常数变易法求解"
+        },
+        {
+          "key": "C",
+          "text": "$y''=f(x)$ 可以通过连续两次积分求解"
+        },
+        {
+          "key": "D",
+          "text": "二阶常系数齐次方程只有当特征根为实数时才有通解"
+        }
+      ],
+      "answer": "ABC",
+      "analysis": "A、B、C 都是标准解法。D 错：特征根为一对共轭复根时，通解是 $e^{\\alpha x}(C_1\\cos\\beta x+C_2\\sin\\beta x)$，照样有通解。",
+      "partial": "1/4",
+      "score": 4,
+      "chapter": "第五章 综合复习",
+      "tags": [
+        "微分方程"
+      ],
+      "id": "math-q029"
+    },
+    {
+      "type": "multiple",
+      "stem": "关于求导法则，下列说法正确的是（ ）。",
+      "options": [
+        {
+          "key": "A",
+          "text": "$(uv)'=u'v+uv'$"
+        },
+        {
+          "key": "B",
+          "text": "$(\\frac{u}{v})'=\\frac{u'v-uv'}{v^2}$"
+        },
+        {
+          "key": "C",
+          "text": "复合函数 $y=f[g(x)]$ 的导数为 $f'[g(x)]g'(x)$"
+        },
+        {
+          "key": "D",
+          "text": "求隐函数的导数时要把 $y$ 看作 $x$ 的函数"
+        }
+      ],
+      "answer": "ABCD",
+      "analysis": "四项都是课本上的基本法则。D 是关键意识：对含 $y$ 的项求导时会出现因子 $y'$，这是隐函数求导的出发点。",
+      "partial": "1/4",
+      "score": 4,
+      "chapter": "第五章 综合复习",
+      "tags": [
+        "导数"
+      ],
+      "id": "math-q030"
+    },
+    {
+      "type": "judge",
+      "stem": "若 $\\lim_{x\\to x_0}f(x)=A$，则 $f$ 在 $x_0$ 处必须有定义。",
+      "answer": "F",
+      "analysis": "极限只考察 $x_0$ 的去心邻域，与该点是否有定义无关。例如 $\\frac{\\sin x}{x}$ 在 $x=0$ 处无定义，但极限为 1。",
+      "score": 2,
+      "chapter": "第五章 综合复习",
+      "tags": [
+        "综合复习"
+      ],
+      "id": "math-q031"
+    },
+    {
+      "type": "judge",
+      "stem": "若函数在某点可导，则它在该点必连续。",
+      "answer": "T",
+      "analysis": "可导必连续，这是导数与连续关系的标准结论。证明用 $\\Delta y=\\frac{\\Delta y}{\\Delta x}\\cdot\\Delta x\\to f'(x_0)\\cdot 0=0$。",
+      "score": 2,
+      "chapter": "第五章 综合复习",
+      "tags": [
+        "极限与连续"
+      ],
+      "id": "math-q032"
+    },
+    {
+      "type": "judge",
+      "stem": "若函数在某点连续，则它在该点必可导。",
+      "answer": "F",
+      "analysis": "连续不一定可导。$f(x)=|x|$ 在 $x=0$ 处连续但左右导数不等，不可导。连续是必要不充分条件。",
+      "score": 2,
+      "chapter": "第五章 综合复习",
+      "tags": [
+        "极限与连续"
+      ],
+      "id": "math-q033"
+    },
+    {
+      "type": "judge",
+      "stem": "若 $f'(x_0)=0$，则 $x_0$ 一定是 $f$ 的极值点。",
+      "answer": "F",
+      "analysis": "$f'(x_0)=0$ 只能说明 $x_0$ 是驻点。$f(x)=x^3$ 在 $x=0$ 处导数为 0，但两侧都单调增，不是极值点。必须是导数在该点两侧变号才是极值点。",
+      "score": 2,
+      "chapter": "第五章 综合复习",
+      "tags": [
+        "函数性态"
+      ],
+      "id": "math-q034"
+    },
+    {
+      "type": "judge",
+      "stem": "若 $F(x)$ 是 $f(x)$ 的一个原函数，则 $F(x)+C$（$C$ 为任意常数）也是 $f(x)$ 的原函数。",
+      "answer": "T",
+      "analysis": "常数求导为 0，故 $(F(x)+C)'=F'(x)=f(x)$。这正是不定积分要写成 $F(x)+C$ 的原因。",
+      "score": 2,
+      "chapter": "第五章 综合复习",
+      "tags": [
+        "积分"
+      ],
+      "id": "math-q035"
+    },
+    {
+      "type": "judge",
+      "stem": "定积分的值与积分变量所用的字母无关，即 $\\int_a^b f(x)dx=\\int_a^b f(t)dt$。",
+      "answer": "T",
+      "analysis": "定积分是一个确定的数，积分变量只是哑变量。这条性质在换元与证明题中反复使用。注意不定积分也同理写成 $\\int f(t)dt$，但结果要带 $+C$。",
+      "score": 2,
+      "chapter": "第五章 综合复习",
+      "tags": [
+        "积分"
+      ],
+      "id": "math-q036"
+    },
+    {
+      "type": "judge",
+      "stem": "反常积分 $\\int_1^{+\\infty}\\frac{1}{x}dx$ 收敛。",
+      "answer": "F",
+      "analysis": "$\\int_1^{+\\infty}\\frac{1}{x}dx=[\\ln x]_1^{+\\infty}=+\\infty$，发散。对照结论：$\\int_1^{+\\infty}\\frac{1}{x^p}dx$ 只在 $p>1$ 时收敛，$p=1$ 恰好是发散的临界情形。",
+      "score": 2,
+      "chapter": "第五章 综合复习",
+      "tags": [
+        "积分"
+      ],
+      "id": "math-q037"
+    },
+    {
+      "type": "judge",
+      "stem": "一阶线性微分方程 $y'+P(x)y=Q(x)$ 的通解中含有任意常数。",
+      "answer": "T",
+      "analysis": "一阶方程的通解含一个任意常数 $C$，由通解公式 $y=e^{-\\int Pdx}[\\int Q e^{\\int Pdx}dx+C]$ 可以看出，代入初始条件即可定出唯一的特解。",
+      "score": 2,
+      "chapter": "第五章 综合复习",
+      "tags": [
+        "微分方程"
+      ],
+      "id": "math-q038"
+    },
+    {
+      "type": "blank",
+      "stem": "$\\lim_{x\\to 0}\\frac{\\sin 3x}{x}=$（ ），$\\lim_{x\\to\\infty}(1+\\frac{1}{x})^x=$（ ）。",
+      "blanks": [
+        [
+          "3"
+        ],
+        [
+          "e"
+        ]
+      ],
+      "analysis": "第一空用重要极限 $\\frac{\\sin 3x}{x}=3\\cdot\\frac{\\sin 3x}{3x}\\to 3$；第二空是第二个重要极限的标准形式，值为 $e$。",
+      "score": 4,
+      "chapter": "第六章 计算与应用题",
+      "tags": [
+        "计算与应用题"
+      ],
+      "id": "math-q039"
+    },
+    {
+      "type": "blank",
+      "stem": "设 $y=x^3+2x$，则 $y'(1)=$（ ）；设 $y=e^{2x}$，则 $y''=$（ ）。",
+      "blanks": [
+        [
+          "5"
+        ],
+        [
+          "4e^{2x}"
+        ]
+      ],
+      "analysis": "第一空：$y'=3x^2+2$，代入 $x=1$ 得 $5$。第二空：$y'=2e^{2x}$，再求导得 $y''=4e^{2x}$，链式法则每求一次导都要乘 $2$。",
+      "score": 4,
+      "chapter": "第六章 计算与应用题",
+      "tags": [
+        "计算与应用题"
+      ],
+      "id": "math-q040"
+    },
+    {
+      "type": "blank",
+      "stem": "函数 $f(x)=x^3-3x$ 的极小值为（ ），该曲线拐点的横坐标为（ ）。",
+      "blanks": [
+        [
+          "-2"
+        ],
+        [
+          "0"
+        ]
+      ],
+      "analysis": "$f'(x)=3x^2-3$，驻点 $x=\\pm 1$；$f''(x)=6x>0$ 知 $x=1$ 为极小值点，极小值 $f(1)=1-3=-2$。$f''(x)=6x$ 在 $x=0$ 两侧变号，拐点横坐标为 $0$。",
+      "score": 4,
+      "chapter": "第六章 计算与应用题",
+      "tags": [
+        "函数性态"
+      ],
+      "id": "math-q041"
+    },
+    {
+      "type": "blank",
+      "stem": "$\\int x^{-2}dx=$（ ），$\\int\\cos 2x\\,dx=$（ ）。",
+      "blanks": [
+        [
+          "-\\frac{1}{x}+C"
+        ],
+        [
+          "\\frac{1}{2}\\sin 2x+C"
+        ]
+      ],
+      "analysis": "第一空用幂函数公式：$\\frac{x^{-2+1}}{-2+1}+C=-\\frac{1}{x}+C$。第二空凑微分：$\\cos 2x\\,dx=\\frac{1}{2}d(\\sin 2x)$，故为 $\\frac{1}{2}\\sin 2x+C$，漏掉系数 $\\frac{1}{2}$ 是常见错误。",
+      "score": 4,
+      "chapter": "第六章 计算与应用题",
+      "tags": [
+        "计算与应用题"
+      ],
+      "id": "math-q042"
+    },
+    {
+      "type": "blank",
+      "stem": "$\\int_0^1 x^2dx=$（ ），$\\int_{-1}^{1}x^3dx=$（ ）。",
+      "blanks": [
+        [
+          "\\frac{1}{3}"
+        ],
+        [
+          "0"
+        ]
+      ],
+      "analysis": "第一空 $[\\frac{x^3}{3}]_0^1=\\frac{1}{3}$。第二空被积函数是奇函数、区间对称，积分为 0，不必硬算。",
+      "score": 4,
+      "chapter": "第六章 计算与应用题",
+      "tags": [
+        "计算与应用题"
+      ],
+      "id": "math-q043"
+    },
+    {
+      "type": "blank",
+      "stem": "微分方程 $y'=2x$ 满足 $y(0)=1$ 的特解为 $y=$（ ），方程 $y''-y=0$ 的通解为 $y=$（ ）。",
+      "blanks": [
+        [
+          "x^2+1"
+        ],
+        [
+          "C_1e^x+C_2e^{-x}"
+        ]
+      ],
+      "analysis": "第一空两边积分得 $y=x^2+C$，代入 $y(0)=1$ 得 $C=1$。第二空特征方程 $r^2-1=0$，根为 $\\pm 1$，故通解 $C_1e^x+C_2e^{-x}$。",
+      "score": 4,
+      "chapter": "第六章 计算与应用题",
+      "tags": [
+        "微分方程"
+      ],
+      "id": "math-q044"
+    },
+    {
+      "type": "short",
+      "stem": "设 $f(x)=x^3-3x^2+1$，求其单调区间、极值与曲线的拐点。",
+      "answer": [
+        "增区间 $(-\\infty,0)$ 与 $(2,+\\infty)$，减区间 $(0,2)$；极大值 $f(0)=1$，极小值 $f(2)=-3$；拐点为 $(1,-1)$"
+      ],
+      "analysis": "$f'(x)=3x^2-6x=3x(x-2)$，驻点为 $0$ 与 $2$，按导数符号划分区间；$f''(x)=6x-6$，令其为 0 得 $x=1$，验证两侧变号后得拐点 $(1,-1)$。",
+      "score": 6,
+      "chapter": "第六章 计算与应用题",
+      "tags": [
+        "函数性态"
+      ],
+      "id": "math-q045"
+    },
+    {
+      "type": "short",
+      "stem": "求不定积分 $\\int x\\cos x\\,dx$。",
+      "answer": [
+        "$x\\sin x+\\cos x+C$"
+      ],
+      "analysis": "分部积分，取 $u=x$，$dv=\\cos x dx$，则 $du=dx$，$v=\\sin x$：原式 $=x\\sin x-\\int\\sin x dx=x\\sin x+\\cos x+C$。求导验证得 $x\\cos x$。",
+      "score": 6,
+      "chapter": "第六章 计算与应用题",
+      "tags": [
+        "积分"
+      ],
+      "id": "math-q046"
+    },
+    {
+      "type": "short",
+      "stem": "求由曲线 $y=x^2$ 与直线 $y=x$ 所围图形的面积，以及该图形绕 $x$ 轴旋转所得旋转体的体积。",
+      "answer": [
+        "面积 $\\frac{1}{6}$；体积 $\\frac{2\\pi}{15}$"
+      ],
+      "analysis": "两曲线交于 $(0,0)$ 与 $(1,1)$，在 $(0,1)$ 上 $x>x^2$，故 $S=\\int_0^1(x-x^2)dx=\\frac{1}{6}$。体积用圆盘法，外半径 $x$、内半径 $x^2$：$V=\\pi\\int_0^1(x^2-x^4)dx=\\pi(\\frac{1}{3}-\\frac{1}{5})=\\frac{2\\pi}{15}$。",
+      "score": 6,
+      "chapter": "第六章 计算与应用题",
+      "tags": [
+        "积分"
+      ],
+      "id": "math-q047"
+    },
+    {
+      "type": "short",
+      "stem": "求微分方程 $y'+y=e^x$ 满足 $y(0)=1$ 的特解。",
+      "answer": [
+        "$y=\\frac{1}{2}e^x+\\frac{1}{2}e^{-x}$"
+      ],
+      "analysis": "标准形中 $P(x)=1$，$Q(x)=e^x$，积分因子 $e^{\\int 1 dx}=e^x$。通解 $y=e^{-x}[\\int e^{2x}dx+C]=\\frac{1}{2}e^x+Ce^{-x}$；代入 $y(0)=1$ 得 $C=\\frac{1}{2}$。",
+      "score": 6,
+      "chapter": "第六章 计算与应用题",
+      "tags": [
+        "微分方程"
+      ],
+      "id": "math-q048"
+    }
+  ]
+}

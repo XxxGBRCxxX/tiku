@@ -1,0 +1,1220 @@
+{
+  "name": "大学英语综合教程2 期末题库",
+  "subject": "英语",
+  "questions": [
+    {
+      "type": "single",
+      "stem": "The freshmen were asked to ________ for their courses before the end of the week.",
+      "options": [
+        {
+          "key": "A",
+          "text": "register"
+        },
+        {
+          "key": "B",
+          "text": "record"
+        },
+        {
+          "key": "C",
+          "text": "reserve"
+        },
+        {
+          "key": "D",
+          "text": "resign"
+        }
+      ],
+      "answer": "A",
+      "analysis": "register for a course 是固定搭配，意为选课注册。record 是记录，reserve 是预订，resign 是辞职，均不与 for a course 搭配。",
+      "score": 2,
+      "chapter": "第一章 词汇与短语",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q001"
+    },
+    {
+      "type": "single",
+      "stem": "If you miss too many lectures, you will soon ________ behind.",
+      "options": [
+        {
+          "key": "A",
+          "text": "fall"
+        },
+        {
+          "key": "B",
+          "text": "drop"
+        },
+        {
+          "key": "C",
+          "text": "leave"
+        },
+        {
+          "key": "D",
+          "text": "keep"
+        }
+      ],
+      "answer": "A",
+      "analysis": "fall behind 意为落后、跟不上。drop out 才是退学，leave behind 是遗留，keep behind 不成立。",
+      "score": 2,
+      "chapter": "第一章 词汇与短语",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q002"
+    },
+    {
+      "type": "single",
+      "stem": "You are ________ to hand in the assignment by Friday.",
+      "options": [
+        {
+          "key": "A",
+          "text": "supposed"
+        },
+        {
+          "key": "B",
+          "text": "suggested"
+        },
+        {
+          "key": "C",
+          "text": "supported"
+        },
+        {
+          "key": "D",
+          "text": "supplied"
+        }
+      ],
+      "answer": "A",
+      "analysis": "be supposed to do 表示按理应该做某事，是 Unit 1 重点短语。suggest 不用于 be suggested to do 结构。",
+      "score": 2,
+      "chapter": "第一章 词汇与短语",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q003"
+    },
+    {
+      "type": "single",
+      "stem": "She ________ three assignments since the term began.",
+      "options": [
+        {
+          "key": "A",
+          "text": "finished"
+        },
+        {
+          "key": "B",
+          "text": "has finished"
+        },
+        {
+          "key": "C",
+          "text": "had finished"
+        },
+        {
+          "key": "D",
+          "text": "finishes"
+        }
+      ],
+      "answer": "B",
+      "analysis": "since + 时间点要求主句用现在完成时，表示从过去持续到现在的结果。had finished 需要过去的参照时间，此处没有。",
+      "score": 2,
+      "chapter": "第一章 词汇与短语",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q004"
+    },
+    {
+      "type": "single",
+      "stem": "The new policy will ________ the way students choose their courses.",
+      "options": [
+        {
+          "key": "A",
+          "text": "effect"
+        },
+        {
+          "key": "B",
+          "text": "affect"
+        },
+        {
+          "key": "C",
+          "text": "reflect"
+        },
+        {
+          "key": "D",
+          "text": "infect"
+        }
+      ],
+      "answer": "B",
+      "analysis": "affect 是动词，意为影响；effect 通常作名词，表示影响或效果。此处需要谓语动词，故选 affect。",
+      "score": 2,
+      "chapter": "第一章 词汇与短语",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q005"
+    },
+    {
+      "type": "single",
+      "stem": "A true friend will ________ by you when you are in trouble.",
+      "options": [
+        {
+          "key": "A",
+          "text": "stand"
+        },
+        {
+          "key": "B",
+          "text": "sit"
+        },
+        {
+          "key": "C",
+          "text": "stay"
+        },
+        {
+          "key": "D",
+          "text": "hold"
+        }
+      ],
+      "answer": "A",
+      "analysis": "stand by sb 意为支持某人、站在某人一边。其余动词与 by 搭配均无此义。",
+      "score": 2,
+      "chapter": "第一章 词汇与短语",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q006"
+    },
+    {
+      "type": "single",
+      "stem": "You can always ________ on her to keep a secret.",
+      "options": [
+        {
+          "key": "A",
+          "text": "count"
+        },
+        {
+          "key": "B",
+          "text": "account"
+        },
+        {
+          "key": "C",
+          "text": "discount"
+        },
+        {
+          "key": "D",
+          "text": "recount"
+        }
+      ],
+      "answer": "A",
+      "analysis": "count on sb 意为依靠、指望某人。account for 是解释或占比例，discount 是打折，recount 是重新计数。",
+      "score": 2,
+      "chapter": "第一章 词汇与短语",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q007"
+    },
+    {
+      "type": "single",
+      "stem": "She decided to ________ up with her roommate after the quarrel.",
+      "options": [
+        {
+          "key": "A",
+          "text": "make"
+        },
+        {
+          "key": "B",
+          "text": "take"
+        },
+        {
+          "key": "C",
+          "text": "put"
+        },
+        {
+          "key": "D",
+          "text": "bring"
+        }
+      ],
+      "answer": "A",
+      "analysis": "make up with sb 意为与某人和好。take up 是开始从事，put up with 是忍受，bring up 是抚养。",
+      "score": 2,
+      "chapter": "第一章 词汇与短语",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q008"
+    },
+    {
+      "type": "single",
+      "stem": "Remember ________ the door when you leave the dormitory.",
+      "options": [
+        {
+          "key": "A",
+          "text": "locking"
+        },
+        {
+          "key": "B",
+          "text": "to lock"
+        },
+        {
+          "key": "C",
+          "text": "lock"
+        },
+        {
+          "key": "D",
+          "text": "locked"
+        }
+      ],
+      "answer": "B",
+      "analysis": "remember to do 表示记得去做尚未做的事，remember doing 表示记得做过某事。此处动作尚未发生，用 to lock。",
+      "score": 2,
+      "chapter": "第一章 词汇与短语",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q009"
+    },
+    {
+      "type": "single",
+      "stem": "The old town has managed to ________ its traditional way of life despite rapid development.",
+      "options": [
+        {
+          "key": "A",
+          "text": "preserve"
+        },
+        {
+          "key": "B",
+          "text": "reserve"
+        },
+        {
+          "key": "C",
+          "text": "observe"
+        },
+        {
+          "key": "D",
+          "text": "deserve"
+        }
+      ],
+      "answer": "A",
+      "analysis": "preserve 意为保护、保留，与 way of life 搭配自然。reserve 是预订或保留座位，observe 是遵守或观察，deserve 是值得，三者均不合语境。",
+      "score": 2,
+      "chapter": "第一章 词汇与短语",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q010"
+    },
+    {
+      "type": "single",
+      "stem": "Some people still hold the ________ that all foreigners love fast food.",
+      "options": [
+        {
+          "key": "A",
+          "text": "stereotype"
+        },
+        {
+          "key": "B",
+          "text": "standard"
+        },
+        {
+          "key": "C",
+          "text": "statue"
+        },
+        {
+          "key": "D",
+          "text": "strategy"
+        }
+      ],
+      "answer": "A",
+      "analysis": "stereotype 指刻板印象，与 hold the stereotype that 搭配自然。standard 是标准，statue 是雕像，strategy 是策略。",
+      "score": 2,
+      "chapter": "第一章 词汇与短语",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q011"
+    },
+    {
+      "type": "single",
+      "stem": "If I ________ you, I would learn a second foreign language.",
+      "options": [
+        {
+          "key": "A",
+          "text": "am"
+        },
+        {
+          "key": "B",
+          "text": "was"
+        },
+        {
+          "key": "C",
+          "text": "were"
+        },
+        {
+          "key": "D",
+          "text": "be"
+        }
+      ],
+      "answer": "C",
+      "analysis": "与现在事实相反的虚拟条件句，从句用过去式，be 动词一律用 were，主句用 would + 动词原形。",
+      "score": 2,
+      "chapter": "第一章 词汇与短语",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q012"
+    },
+    {
+      "type": "single",
+      "stem": "Social ________ vary greatly from culture to culture.",
+      "options": [
+        {
+          "key": "A",
+          "text": "norms"
+        },
+        {
+          "key": "B",
+          "text": "normals"
+        },
+        {
+          "key": "C",
+          "text": "notices"
+        },
+        {
+          "key": "D",
+          "text": "numbers"
+        }
+      ],
+      "answer": "A",
+      "analysis": "social norms 意为社会规范，是 Unit 3 核心词汇 norm 的固定复数搭配。normal 作名词指常态，不用于此。",
+      "score": 2,
+      "chapter": "第一章 词汇与短语",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q013"
+    },
+    {
+      "type": "single",
+      "stem": "Some students are so ________ to short videos that they forget their homework.",
+      "options": [
+        {
+          "key": "A",
+          "text": "addicted"
+        },
+        {
+          "key": "B",
+          "text": "adapted"
+        },
+        {
+          "key": "C",
+          "text": "adopted"
+        },
+        {
+          "key": "D",
+          "text": "advanced"
+        }
+      ],
+      "answer": "A",
+      "analysis": "be addicted to sth 意为沉迷于某物，与 so ... that 的语义一致。be adapted to 是适应，adopt 是采纳，均不合语境。",
+      "score": 2,
+      "chapter": "第一章 词汇与短语",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q014"
+    },
+    {
+      "type": "single",
+      "stem": "Machines have ________ over many repetitive tasks in factories.",
+      "options": [
+        {
+          "key": "A",
+          "text": "taken"
+        },
+        {
+          "key": "B",
+          "text": "got"
+        },
+        {
+          "key": "C",
+          "text": "made"
+        },
+        {
+          "key": "D",
+          "text": "put"
+        }
+      ],
+      "answer": "A",
+      "analysis": "take over 意为接管、取代，是 Unit 4 重点短语。get over 是克服，make over 是改造，put over 是表达。",
+      "score": 2,
+      "chapter": "第二章 语法与搭配",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q015"
+    },
+    {
+      "type": "single",
+      "stem": "This is the lab ________ the chip was designed.",
+      "options": [
+        {
+          "key": "A",
+          "text": "which"
+        },
+        {
+          "key": "B",
+          "text": "that"
+        },
+        {
+          "key": "C",
+          "text": "where"
+        },
+        {
+          "key": "D",
+          "text": "when"
+        }
+      ],
+      "answer": "C",
+      "analysis": "先行词 lab 表地点，从句 the chip was designed 结构完整、不缺主语或宾语，故用关系副词 where 作地点状语。",
+      "score": 2,
+      "chapter": "第二章 语法与搭配",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q016"
+    },
+    {
+      "type": "single",
+      "stem": "The old software has become ________ and no longer receives updates.",
+      "options": [
+        {
+          "key": "A",
+          "text": "obsolete"
+        },
+        {
+          "key": "B",
+          "text": "absolute"
+        },
+        {
+          "key": "C",
+          "text": "obvious"
+        },
+        {
+          "key": "D",
+          "text": "obstacle"
+        }
+      ],
+      "answer": "A",
+      "analysis": "obsolete 意为过时的、被淘汰的。absolute 是绝对的，obvious 是明显的，obstacle 是名词障碍，词性不合。",
+      "score": 2,
+      "chapter": "第二章 语法与搭配",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q017"
+    },
+    {
+      "type": "single",
+      "stem": "Transport ________ for about a third of the city's carbon emissions.",
+      "options": [
+        {
+          "key": "A",
+          "text": "accounts"
+        },
+        {
+          "key": "B",
+          "text": "counts"
+        },
+        {
+          "key": "C",
+          "text": "allows"
+        },
+        {
+          "key": "D",
+          "text": "applies"
+        }
+      ],
+      "answer": "A",
+      "analysis": "account for 在此表示占（比例），是 Unit 5 重点短语。count for 是值……，allow for 是考虑到，apply for 是申请。",
+      "score": 2,
+      "chapter": "第二章 语法与搭配",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q018"
+    },
+    {
+      "type": "single",
+      "stem": "Burning coal ________ to air pollution in many industrial cities.",
+      "options": [
+        {
+          "key": "A",
+          "text": "contributes"
+        },
+        {
+          "key": "B",
+          "text": "attributes"
+        },
+        {
+          "key": "C",
+          "text": "distributes"
+        },
+        {
+          "key": "D",
+          "text": "submits"
+        }
+      ],
+      "answer": "A",
+      "analysis": "contribute to 意为促成、有助于，此处指燃煤加剧空气污染。attribute to 是归因于，distribute 是分发，submit 是提交。",
+      "score": 2,
+      "chapter": "第二章 语法与搭配",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q019"
+    },
+    {
+      "type": "single",
+      "stem": "________ worries scientists most is the speed of climate change.",
+      "options": [
+        {
+          "key": "A",
+          "text": "That"
+        },
+        {
+          "key": "B",
+          "text": "What"
+        },
+        {
+          "key": "C",
+          "text": "Which"
+        },
+        {
+          "key": "D",
+          "text": "It"
+        }
+      ],
+      "answer": "B",
+      "analysis": "主语从句中缺少主语，需用 what 充当从句主语并引导整个从句。that 只起连接作用、不作成分，it 不可引导从句。",
+      "score": 2,
+      "chapter": "第二章 语法与搭配",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q020"
+    },
+    {
+      "type": "single",
+      "stem": "The factory was closed ________ response to public complaints.",
+      "options": [
+        {
+          "key": "A",
+          "text": "in"
+        },
+        {
+          "key": "B",
+          "text": "at"
+        },
+        {
+          "key": "C",
+          "text": "on"
+        },
+        {
+          "key": "D",
+          "text": "for"
+        }
+      ],
+      "answer": "A",
+      "analysis": "in response to 意为作为对……的回应，是固定介词搭配。其余介词均不与 response 构成该短语。",
+      "score": 2,
+      "chapter": "第二章 语法与搭配",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q021"
+    },
+    {
+      "type": "single",
+      "stem": "Applicants must ________ for the position online before May 1.",
+      "options": [
+        {
+          "key": "A",
+          "text": "apply"
+        },
+        {
+          "key": "B",
+          "text": "appeal"
+        },
+        {
+          "key": "C",
+          "text": "appoint"
+        },
+        {
+          "key": "D",
+          "text": "approve"
+        }
+      ],
+      "answer": "A",
+      "analysis": "apply for a position 意为申请职位。appeal to 是呼吁或吸引，appoint 是任命，approve of 是赞成。",
+      "score": 2,
+      "chapter": "第二章 语法与搭配",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q022"
+    },
+    {
+      "type": "single",
+      "stem": "In ________ of salary, the offer is quite fair.",
+      "options": [
+        {
+          "key": "A",
+          "text": "terms"
+        },
+        {
+          "key": "B",
+          "text": "cases"
+        },
+        {
+          "key": "C",
+          "text": "spite"
+        },
+        {
+          "key": "D",
+          "text": "place"
+        }
+      ],
+      "answer": "A",
+      "analysis": "in terms of 意为就……而言，是 Unit 6 重点短语。in case of 是万一，in spite of 是尽管，in place of 是代替。",
+      "score": 2,
+      "chapter": "第二章 语法与搭配",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q023"
+    },
+    {
+      "type": "single",
+      "stem": "________ the interview was tough, she stayed calm and answered every question.",
+      "options": [
+        {
+          "key": "A",
+          "text": "Although"
+        },
+        {
+          "key": "B",
+          "text": "But"
+        },
+        {
+          "key": "C",
+          "text": "However"
+        },
+        {
+          "key": "D",
+          "text": "Despite"
+        }
+      ],
+      "answer": "A",
+      "analysis": "此处需要引导让步状语从句的连词，且后面是完整句子。but 不可置句首引导从句，however 是副词，despite 是介词。",
+      "score": 2,
+      "chapter": "第二章 语法与搭配",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q024"
+    },
+    {
+      "type": "single",
+      "stem": "People who sit all day are ________ to back pain.",
+      "options": [
+        {
+          "key": "A",
+          "text": "prone"
+        },
+        {
+          "key": "B",
+          "text": "probable"
+        },
+        {
+          "key": "C",
+          "text": "possible"
+        },
+        {
+          "key": "D",
+          "text": "potential"
+        }
+      ],
+      "answer": "A",
+      "analysis": "be prone to sth 意为易于患某种病或出现某种问题。possible 与 probable 通常以 it 作形式主语，potential 修饰名词时不与 to 搭配。",
+      "score": 2,
+      "chapter": "第二章 语法与搭配",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q025"
+    },
+    {
+      "type": "single",
+      "stem": "After years of hard practice, her efforts finally ________ off.",
+      "options": [
+        {
+          "key": "A",
+          "text": "paid"
+        },
+        {
+          "key": "B",
+          "text": "took"
+        },
+        {
+          "key": "C",
+          "text": "set"
+        },
+        {
+          "key": "D",
+          "text": "put"
+        }
+      ],
+      "answer": "A",
+      "analysis": "pay off 意为得到回报、见成效，是 Unit 8 重点短语。take off 是起飞，set off 是出发，put off 是推迟。",
+      "score": 2,
+      "chapter": "第二章 语法与搭配",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q026"
+    },
+    {
+      "type": "multiple",
+      "stem": "Which of the following collocations are correct?",
+      "options": [
+        {
+          "key": "A",
+          "text": "register for a course"
+        },
+        {
+          "key": "B",
+          "text": "attend a lecture"
+        },
+        {
+          "key": "C",
+          "text": "hand in an assignment"
+        },
+        {
+          "key": "D",
+          "text": "make a lecture"
+        }
+      ],
+      "answer": "ABC",
+      "analysis": "A、B、C 均为 Unit 1 的正确搭配；D 应为 give a lecture，make 不与 lecture 搭配。",
+      "partial": "1/4",
+      "score": 3,
+      "chapter": "第三章 辨析与句型",
+      "tags": [
+        "短语搭配"
+      ],
+      "id": "english-q027"
+    },
+    {
+      "type": "multiple",
+      "stem": "Which of the following sentences use non-finite verbs correctly?",
+      "options": [
+        {
+          "key": "A",
+          "text": "I remember to lock the door yesterday."
+        },
+        {
+          "key": "B",
+          "text": "She stopped smoking last year."
+        },
+        {
+          "key": "C",
+          "text": "He regrets telling her the truth."
+        },
+        {
+          "key": "D",
+          "text": "They look forward to meet you."
+        }
+      ],
+      "answer": "BC",
+      "analysis": "B 中 stop doing 表示停止做某事，正确；C 中 regret doing 表示后悔做过某事，正确。A 说昨天记得去锁门，应用 remember locking；D 中 to 是介词，后接动名词 meeting。",
+      "partial": "1/4",
+      "score": 3,
+      "chapter": "第三章 辨析与句型",
+      "tags": [
+        "语法句型"
+      ],
+      "id": "english-q028"
+    },
+    {
+      "type": "multiple",
+      "stem": "Which of the following expressions are correct?",
+      "options": [
+        {
+          "key": "A",
+          "text": "be equipped with"
+        },
+        {
+          "key": "B",
+          "text": "be addicted to"
+        },
+        {
+          "key": "C",
+          "text": "keep pace with"
+        },
+        {
+          "key": "D",
+          "text": "depend in"
+        }
+      ],
+      "answer": "ABC",
+      "analysis": "A、B、C 是 Unit 4 的正确搭配；depend 只能与 on 或 upon 搭配，depend in 不成立。",
+      "partial": "1/4",
+      "score": 3,
+      "chapter": "第三章 辨析与句型",
+      "tags": [
+        "短语搭配"
+      ],
+      "id": "english-q029"
+    },
+    {
+      "type": "multiple",
+      "stem": "Which of the following can express the idea of causing something?",
+      "options": [
+        {
+          "key": "A",
+          "text": "result in"
+        },
+        {
+          "key": "B",
+          "text": "give rise to"
+        },
+        {
+          "key": "C",
+          "text": "account for"
+        },
+        {
+          "key": "D",
+          "text": "contribute to"
+        }
+      ],
+      "answer": "ABD",
+      "analysis": "result in、give rise to、contribute to 都可表示导致或促成；account for 意为解释或占比例，不表示因果方向。",
+      "partial": "1/4",
+      "score": 3,
+      "chapter": "第三章 辨析与句型",
+      "tags": [
+        "辨析与句型"
+      ],
+      "id": "english-q030"
+    },
+    {
+      "type": "multiple",
+      "stem": "Which of the following sentences are correct?",
+      "options": [
+        {
+          "key": "A",
+          "text": "She applied for a job in a foreign company."
+        },
+        {
+          "key": "B",
+          "text": "He is well qualified for the post."
+        },
+        {
+          "key": "C",
+          "text": "The firm specializes in software design."
+        },
+        {
+          "key": "D",
+          "text": "I look forward to hear from you."
+        }
+      ],
+      "answer": "ABC",
+      "analysis": "apply for、be qualified for、specialize in 都是 Unit 6 的正确搭配；D 中 look forward to 的 to 是介词，应接 hearing。",
+      "partial": "1/4",
+      "score": 3,
+      "chapter": "第三章 辨析与句型",
+      "tags": [
+        "语法句型"
+      ],
+      "id": "english-q031"
+    },
+    {
+      "type": "multiple",
+      "stem": "Which of the following sentences have correct subject-verb agreement?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Neither the teacher nor the students were satisfied."
+        },
+        {
+          "key": "B",
+          "text": "The number of patients have dropped this year."
+        },
+        {
+          "key": "C",
+          "text": "Two thirds of the students are against the plan."
+        },
+        {
+          "key": "D",
+          "text": "The team is playing better than last season."
+        }
+      ],
+      "answer": "ACD",
+      "analysis": "A 遵循就近原则，靠近谓语的 students 为复数，用 were；C 中分数作主语与 of 后的名词一致；D 中 team 作整体，用单数。B 中 the number of 作主语，谓语应为单数 has。",
+      "partial": "1/4",
+      "score": 3,
+      "chapter": "第三章 辨析与句型",
+      "tags": [
+        "语法句型"
+      ],
+      "id": "english-q032"
+    },
+    {
+      "type": "multiple",
+      "stem": "Which of the following sentences use inversion or emphasis correctly?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Never have I seen such determination."
+        },
+        {
+          "key": "B",
+          "text": "Only by working hard you can make progress."
+        },
+        {
+          "key": "C",
+          "text": "It was her persistence that made the difference."
+        },
+        {
+          "key": "D",
+          "text": "Hardly he had arrived when it began to rain."
+        }
+      ],
+      "answer": "AC",
+      "analysis": "A 是否定词置首的部分倒装，正确；C 是强调句，去掉 It was 与 that 后句子完整。B 中 only 加状语置首时主句需倒装，应为 can you；D 中 hardly 置首也应倒装，应为 Hardly had he arrived。",
+      "partial": "1/4",
+      "score": 3,
+      "chapter": "第三章 辨析与句型",
+      "tags": [
+        "语法句型"
+      ],
+      "id": "english-q033"
+    },
+    {
+      "type": "judge",
+      "stem": "The phrase 'account for' can mean 'to explain'.",
+      "answer": "T",
+      "analysis": "account for 有两个常见义项：解释（explain）和占（比例），例如 account for the delay 与 account for 30 percent。",
+      "score": 1,
+      "chapter": "第三章 辨析与句型",
+      "tags": [
+        "短语搭配"
+      ],
+      "id": "english-q034"
+    },
+    {
+      "type": "judge",
+      "stem": "The expression 'be committed to' is followed by a gerund rather than a bare infinitive.",
+      "answer": "T",
+      "analysis": "be committed to 中的 to 是介词，后接名词或动名词，例如 be committed to improving its service。",
+      "score": 1,
+      "chapter": "第三章 辨析与句型",
+      "tags": [
+        "短语搭配"
+      ],
+      "id": "english-q035"
+    },
+    {
+      "type": "judge",
+      "stem": "In the emphatic sentence 'It was her persistence that made the difference', 'that' can be replaced by 'which'.",
+      "answer": "F",
+      "analysis": "强调句的框架词固定为 that，指人时可用 who，不可用 which。which 用于定语从句，不可充当强调句的连接词。",
+      "score": 1,
+      "chapter": "第三章 辨析与句型",
+      "tags": [
+        "语法句型"
+      ],
+      "id": "english-q036"
+    },
+    {
+      "type": "judge",
+      "stem": "In English, 'although' and 'but' can be used together in the same sentence.",
+      "answer": "F",
+      "analysis": "英语中 although 与 but 不同时出现，because 与 so 也一样。这是汉译英时受中文思维影响最常见的错误。",
+      "score": 1,
+      "chapter": "第三章 辨析与句型",
+      "tags": [
+        "语法句型"
+      ],
+      "id": "english-q037"
+    },
+    {
+      "type": "judge",
+      "stem": "The sentence 'The number of students are increasing' is grammatically correct.",
+      "answer": "F",
+      "analysis": "the number of 加复数名词作主语时，中心词是 number，谓语用单数，应为 is increasing。a number of 加复数名词时才用复数谓语。",
+      "score": 1,
+      "chapter": "第三章 辨析与句型",
+      "tags": [
+        "语法句型"
+      ],
+      "id": "english-q038"
+    },
+    {
+      "type": "judge",
+      "stem": "The phrase 'succeed in doing something' means 'to manage to do something'.",
+      "answer": "T",
+      "analysis": "succeed in doing sth 意为成功做成某事；succeed to sth 才是继承某物，两者不可混用。",
+      "score": 1,
+      "chapter": "第三章 辨析与句型",
+      "tags": [
+        "短语搭配"
+      ],
+      "id": "english-q039"
+    },
+    {
+      "type": "judge",
+      "stem": "'Affect' is usually a verb while 'effect' is usually a noun.",
+      "answer": "T",
+      "analysis": "affect 作动词表示影响，effect 作名词表示影响或效果，例如 have an effect on。effect 作动词时意为实现，较少考。",
+      "score": 1,
+      "chapter": "第三章 辨析与句型",
+      "tags": [
+        "辨析与句型"
+      ],
+      "id": "english-q040"
+    },
+    {
+      "type": "blank",
+      "stem": "The company is committed ________ improving its service.（填介词）",
+      "blanks": [
+        [
+          "to"
+        ]
+      ],
+      "analysis": "be committed to doing sth 是固定搭配，to 为介词，后接动名词 improving。",
+      "score": 2,
+      "chapter": "第四章 语法填空",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q041"
+    },
+    {
+      "type": "blank",
+      "stem": "Heavy rain resulted ________ serious flooding in the lowland areas.（填介词）",
+      "blanks": [
+        [
+          "in"
+        ]
+      ],
+      "analysis": "result in 意为导致，后接结果；result from 意为由……引起，后接原因。此处后面是洪水，是结果，故用 in。",
+      "score": 2,
+      "chapter": "第四章 语法填空",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q042"
+    },
+    {
+      "type": "blank",
+      "stem": "________ has finished the assignment should hand it in before Friday.（填引导主语从句的词）",
+      "blanks": [
+        [
+          "Whoever"
+        ],
+        [
+          "whoever"
+        ]
+      ],
+      "analysis": "主语从句缺少主语，且表示无论谁，用 whoever 引导，相当于 anyone who。who 不可这样引导主语从句。",
+      "score": 2,
+      "chapter": "第四章 语法填空",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q043"
+    },
+    {
+      "type": "blank",
+      "stem": "Only then ________ he realize the truth.（填助动词）",
+      "blanks": [
+        [
+          "did"
+        ]
+      ],
+      "analysis": "only 加状语置于句首时，主句用部分倒装，借助助动词 did，实义动词还原为原形 realize。",
+      "score": 2,
+      "chapter": "第四章 语法填空",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q044"
+    },
+    {
+      "type": "blank",
+      "stem": "Neither the teacher nor the students ________ satisfied with the schedule.（用 be 的适当形式填空）",
+      "blanks": [
+        [
+          "were"
+        ],
+        [
+          "are"
+        ]
+      ],
+      "analysis": "neither ... nor ... 连接主语时遵循就近原则，谓语与 students 一致，用复数 were 或 are。",
+      "score": 2,
+      "chapter": "第四章 语法填空",
+      "tags": [
+        "词汇填空"
+      ],
+      "id": "english-q045"
+    },
+    {
+      "type": "short",
+      "stem": "Translate into English: 我们应当重视环境保护。",
+      "answer": [
+        "We should attach importance to environmental protection.",
+        "We should pay attention to environmental protection.",
+        "We should place emphasis on environmental protection."
+      ],
+      "analysis": "attach importance to 是高频短语，to 为介词，后接名词；pay attention to 与 place emphasis on 亦可接受。",
+      "score": 5,
+      "chapter": "第五章 翻译",
+      "tags": [
+        "翻译"
+      ],
+      "id": "english-q046"
+    },
+    {
+      "type": "short",
+      "stem": "Translate into English: 只有坚持练习，才能提高口语。",
+      "answer": [
+        "Only by practicing constantly can we improve our spoken English.",
+        "Only by keeping practicing can we improve our oral English.",
+        "We can improve our spoken English only by practicing constantly."
+      ],
+      "analysis": "only 加方式状语置于句首时主句用部分倒装，情态动词 can 提前，实义动词用原形。",
+      "score": 5,
+      "chapter": "第五章 翻译",
+      "tags": [
+        "翻译"
+      ],
+      "id": "english-q047"
+    },
+    {
+      "type": "short",
+      "stem": "Translate into English: 正是那次失败让他学会了谦虚。",
+      "answer": [
+        "It was that failure that taught him to be modest.",
+        "It was that failure that made him learn to be modest."
+      ],
+      "analysis": "强调句 It was ... that ... 强调主语 that failure，去掉框架后句子仍完整，符合强调句的判断标准。",
+      "score": 5,
+      "chapter": "第五章 翻译",
+      "tags": [
+        "翻译"
+      ],
+      "id": "english-q048"
+    }
+  ]
+}

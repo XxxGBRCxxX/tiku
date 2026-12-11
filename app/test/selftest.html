@@ -144,6 +144,31 @@
       ok('mixHtml 转义尖括号', C.mixHtml('<b>').indexOf('&lt;b&gt;') === 0);
       eq('stripTex 摘成纯文本', C.stripTex('$\\frac{1}{2}$ 分').replace(/\s+/g, ' '), '1/2 分');
 
+      /* 7. 章节 / 知识点 / 种子 */
+      (function () {
+        var bank = C.normalizeBank({ name: 't', questions: [
+          { type: 'single', stem: 'a', options: ['A.1', 'B.2'], answer: 'A', chapter: '第一章 极限', tags: '极限,计算' },
+          { type: 'single', stem: 'b', options: ['A.1', 'B.2'], answer: 'B', chapter: '第一章 极限', knowledge: ['导数'] },
+          { type: 'judge', stem: 'c', answer: '对', chapter: '第二章 导数', tags: ['导数', '极限'] }
+        ] });
+        eq('章节标签落在题上', bank.questions[0].chapter, '第一章 极限');
+        eq('tags 字符串拆成数组', bank.questions[0].tags, ['极限', '计算']);
+        eq('knowledge 也能当知识点', bank.questions[1].tags, ['导数']);
+        eq('章节索引', bank.index.chapters, [{ name: '第一章 极限', n: 2 }, { name: '第二章 导数', n: 1 }]);
+        eq('知识点索引去重计数', bank.index.tags, [{ name: '极限', n: 2 }, { name: '计算', n: 1 }, { name: '导数', n: 2 }]);
+        eq('按章筛', C.filterQuestions(bank.questions, { chapters: ['第二章 导数'] }).length, 1);
+        eq('按知识点筛', C.filterQuestions(bank.questions, { tags: ['导数'] }).length, 2);
+        eq('章 + 知识点取交集', C.filterQuestions(bank.questions, { chapters: ['第一章 极限'], tags: ['导数'] }).length, 1);
+        eq('不选 = 全都要', C.filterQuestions(bank.questions, { chapters: [], tags: [] }).length, 3);
+        var ids = function (seed) { return C.pickQuestions(bank.questions, { seed: seed }).map(function (q) { return q.id; }).join(','); };
+        eq('同种子同一套题', ids('abc123'), ids('abc123'));
+        ok('换了种子会变', ids('abc123') !== ids('zzz999'));
+        ok('空种子也能出题', C.pickQuestions(bank.questions, { seed: '' }).length === 3);
+        ok('随机种子 6 位', C.randomSeed().length === 6);
+        var pool = C.filterQuestions(bank.questions, { chapters: ['第一章 极限'] });
+        eq('筛完再抽只在本章里', C.pickQuestions(pool, { seed: 'k1' }).length, 2);
+      })();
+
       document.getElementById('out').textContent =
         'PASS ' + pass + ' / FAIL ' + fail + '\n' + log.join('\n');
     }, 80);

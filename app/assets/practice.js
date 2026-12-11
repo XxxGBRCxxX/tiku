@@ -23,14 +23,36 @@
     var b = bank(bankId);
     if (!b) return;
     var p = TK.state().prefs;
+    var idx = b.index || C.buildIndex(b.questions);
+    var chs = idx.chapters || [];
+    var tgs = idx.tags || [];
+    var chipList = function (list, attr, prefix) {
+      if (!list.length) return '<p class="hint">这个题库还没标' + prefix + '，可以在「编辑题库」里补。</p>';
+      return '<div class="chips" data-pick="' + attr + '">' + list.map(function (x) {
+        return '<button class="chip-pick" data-v="' + esc(x.name) + '">' + esc(x.name) +
+          '<i>' + x.n + '</i></button>';
+      }).join('') + '</div>';
+    };
+
     TK.modal(mode === 'recite' ? '背诵模式' : (mode === 'exam' ? '模拟考试' : '开始练习'),
       '<p class="hint">' + esc(b.name) + ' · 共 ' + b.questions.length + ' 题</p>' +
+      '<div class="field"><label>章节 · 可多选（不选 = 全都要）</label>' +
+      (chs.length ? chipList(chs, 'ch', '章节') : '') +
+      (chs.length ? '<div class="row"><button class="btn sm ghost" data-act="pickAll" data-scope="ch">全选</button>' +
+        '<button class="btn sm ghost" data-act="pickNone" data-scope="ch">清空</button></div>' : '') +
+      '</div>' +
+      '<div class="field"><label>知识点 · 可多选（不选 = 全都要）</label>' +
+      (tgs.length ? chipList(tgs, 'tg', '知识点') : '') +
+      (tgs.length ? '<div class="row"><button class="btn sm ghost" data-act="pickAll" data-scope="tg">全选</button>' +
+        '<button class="btn sm ghost" data-act="pickNone" data-scope="tg">清空</button></div>' : '') +
+      '</div>' +
       '<div class="field"><label>按题型选题（0 = 不选这类）</label>' +
       C.TYPE_ORDER.map(function (k) {
         var n = b.counts[k] || 0;
         return '<div class="inline"><span class="chip t-' + k + '">' + C.TYPES[k].label + '（' + n + '）</span>' +
           '<input type="number" min="0" max="999" class="num" id="cfg-' + k + '" value="' + Math.min(p.counts[k] || 0, n) + '"></div>';
-      }).join('') + '</div>' +
+      }).join('') +
+      '<p class="hint" id="cfgPool">符合条件：' + b.questions.length + ' 题</p></div>' +
       '<div class="field"><label>顺序</label><div class="segbar" id="cfgOrder">' +
       '<button class="seg' + (p.order !== 'seq' ? ' on' : '') + '" data-opt="order" data-v="random">随机</button>' +
       '<button class="seg' + (p.order === 'seq' ? ' on' : '') + '" data-opt="order" data-v="seq">按原顺序</button></div></div>' +
@@ -39,11 +61,47 @@
         '<button class="seg' + (p.feedback === 'per' ? ' on' : '') + '" data-opt="feedback" data-v="per">做一题看一题</button>' +
         '<button class="seg' + (p.feedback === 'end' ? ' on' : '') + '" data-opt="feedback" data-v="end">交卷后统一</button></div></div>') +
       '<div class="field"><label>限时（分钟，0 = 不限）</label>' +
-      '<input type="number" min="0" max="600" class="num" id="cfgLimit" value="' + (p.limitMin || 0) + '"></div>',
+      '<input type="number" min="0" max="600" class="num" id="cfgLimit" value="' + (p.limitMin || 0) + '"></div>' +
+      '<div class="field"><label>随机种子（填同一串 → 同一套题）</label>' +
+      '<div class="row"><input class="input" id="cfgSeed" placeholder="留空 = 每次都不一样" value="' + esc(p.seed || '') + '">' +
+      '<button class="btn sm" id="seedNew">生成</button><button class="btn sm" id="seedCopy">复制</button>' +
+      '<button class="btn sm" id="seedPaste">粘贴</button></div>' +
+      '<p class="hint">把种子连同成绩一起发给同学，他粘进去就能做到同一套题。</p></div>',
       '<button class="btn ghost" data-act="closeModal">取消</button>' +
       '<button class="btn pri" id="cfgGo">开始</button>');
 
     var opt = { order: p.order || 'random', feedback: mode === 'recite' ? 'per' : (p.feedback || 'per') };
+
+    function picked(scope) {
+      return Array.prototype.slice.call(document.querySelectorAll('[data-pick="' + scope + '"] .chip-pick.on'))
+        .map(function (x) { return x.getAttribute('data-v'); });
+    }
+    function poolNow() {
+      var list = C.filterQuestions(b.questions, { chapters: picked('ch'), tags: picked('tg') });
+      var el = document.getElementById('cfgPool');
+      if (el) el.textContent = '符合条件：' + list.length + ' / ' + b.questions.length + ' 题';
+      C.TYPE_ORDER.forEach(function (k) {
+        var input = document.getElementById('cfg-' + k);
+        if (!input) return;
+        var n = list.filter(function (q) { return q.type === k; }).length;
+        input.setAttribute('max', n);
+        input.title = '这一类现在有 ' + n + ' 题';
+      });
+      return list;
+    }
+    document.querySelectorAll('#modalWrap [data-pick] .chip-pick').forEach(function (btn) {
+      btn.onclick = function () { btn.classList.toggle('on'); poolNow(); };
+    });
+    document.querySelectorAll('#modalWrap [data-act="pickAll"], #modalWrap [data-act="pickNone"]').forEach(function (btn) {
+      btn.onclick = function () {
+        var scope = btn.getAttribute('data-scope');
+        var all = btn.getAttribute('data-act') === 'pickAll';
+        document.querySelectorAll('[data-pick="' + scope + '"] .chip-pick').forEach(function (x) {
+          x.classList.toggle('on', all);
+        });
+        poolNow();
+      };
+    });
     document.querySelectorAll('#modalWrap [data-opt]').forEach(function (btn) {
       btn.onclick = function () {
         var k = btn.getAttribute('data-opt');
@@ -52,6 +110,17 @@
         btn.classList.add('on');
       };
     });
+    var seedEl = document.getElementById('cfgSeed');
+    document.getElementById('seedNew').onclick = function () { seedEl.value = C.randomSeed(); };
+    document.getElementById('seedCopy').onclick = function () { TK.copyText(seedEl.value || '(空)'); };
+    document.getElementById('seedPaste').onclick = function () {
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        navigator.clipboard.readText().then(function (t) { seedEl.value = String(t || '').trim().slice(0, 40); })
+          .catch(function () { TK.toast('读不到剪贴板，手动粘贴一下', 'warn'); });
+      } else TK.toast('这个浏览器不让读剪贴板，手动粘贴一下', 'warn');
+    };
+    poolNow();
+
     document.getElementById('cfgGo').onclick = function () {
       var counts = {};
       C.TYPE_ORDER.forEach(function (k) {
@@ -59,12 +128,15 @@
         counts[k] = el ? Math.max(0, Math.min(999, Number(el.value) || 0)) : 0;
       });
       var limit = Math.max(0, Number(document.getElementById('cfgLimit').value) || 0);
-      var picked = C.pickQuestions(b.questions, { counts: counts, order: opt.order });
-      if (!picked.length) { TK.toast('这个配置一道题都没选中', 'err'); return; }
+      var seed = String(seedEl.value || '').trim().slice(0, 40);
+      var cfg = { counts: counts, order: opt.order, seed: seed, chapters: picked('ch'), tags: picked('tg') };
+      var pickedList = C.pickQuestions(b.questions, cfg);
+      if (!pickedList.length) { TK.toast('这个配置一道题都没选中', 'err'); return; }
       TK.closeModal();
       TK.startSession({
-        bankId: b.id, ids: picked.map(function (q) { return q.id; }),
-        mode: mode, feedback: opt.feedback, limitMin: limit, order: opt.order
+        bankId: b.id, ids: pickedList.map(function (q) { return q.id; }),
+        mode: mode, feedback: opt.feedback, limitMin: limit, order: opt.order,
+        seed: seed, chapters: cfg.chapters, tags: cfg.tags
       });
     };
   };
@@ -84,6 +156,9 @@
       feedback: cfg.mode === 'recite' ? 'per' : (cfg.feedback || 'per'),
       questions: qs, idx: 0, answers: {}, judged: {},
       startedAt: Date.now(),
+      seed: String(cfg.seed || ''),
+      chapters: cfg.chapters || [],
+      tags: cfg.tags || [],
       limitMs: (cfg.limitMin || 0) * 60000,
       deadline: cfg.limitMin ? Date.now() + cfg.limitMin * 60000 : 0,
       submitted: false, result: null
@@ -288,7 +363,8 @@
     st.records.push({
       at: new Date().toISOString(), bankId: S.bankId, bankName: S.bankName,
       mode: S.mode, total: S.result.total, score: S.result.score, max: S.result.max,
-      right: right, wrong: wrong, half: half, empty: empty, usedMs: S.result.usedMs
+      right: right, wrong: wrong, half: half, empty: empty, usedMs: S.result.usedMs,
+      seed: S.seed || '', chapters: S.chapters || [], tags: S.tags || []
     });
     if (st.records.length > 500) st.records = st.records.slice(-500);
     /* 错题本 */
@@ -329,6 +405,9 @@
       '<div class="res-meta"><span>共 ' + r.total + ' 题</span><span>对 ' + r.right + '</span>' +
       '<span>半对 ' + r.half + '</span><span>错 ' + r.wrong + '</span><span>用时 ' + C.fmtDuration(r.usedMs) + '</span></div>' +
       (r.auto ? '<p class="hint">时间到自动交卷。</p>' : '') +
+      (S.seed ? '<p class="seed-line">种子 <code>' + esc(S.seed) + '</code>' +
+        '<button class="btn sm ghost" data-act="copySeed">复制</button>' +
+        '<button class="btn sm ghost" data-act="sameSeed">同种子再来一套</button></p>' : '') +
       '</div>' +
       '<div class="row wrap">' +
       '<button class="btn pri" data-act="again">再练一次</button>' +
@@ -408,8 +487,17 @@
       (q.type === 'short' ? '<div class="field"><label>参考答案（要点用换行分开）</label>' +
         '<textarea id="edShort" class="area" rows="3">' + esc((q.answer || []).join('\n')) + '</textarea></div>' : '') +
       '<div class="field"><label>解析（可空）</label><textarea id="edAna" class="area" rows="2">' + esc(q.analysis) + '</textarea></div>' +
-      '<div class="row wrap"><div class="inline"><span>分值</span><input type="number" min="0" step="0.5" class="num" id="edScore" value="' + (q.score || 2) + '"></div>' +
-      '<div class="inline"><span>标签</span><input type="text" class="input" id="edTags" value="' + esc((q.tags || []).join(',')) + '" placeholder="逗号分隔"></div></div>' +
+      '<div class="field"><label>章节（这一题属于哪一章）</label>' +
+      '<input type="text" class="input" id="edChapter" list="edChList" value="' + esc(q.chapter || '') + '" placeholder="如：第一章 极限">' +
+      '<datalist id="edChList">' + (b.index && b.index.chapters || []).map(function (x) {
+        return '<option value="' + esc(x.name) + '">';
+      }).join('') + '</datalist></div>' +
+      '<div class="field"><label>知识点（可多个，逗号分隔）</label>' +
+      '<input type="text" class="input" id="edTags" list="edTgList" value="' + esc((q.tags || []).join(',')) + '" placeholder="如：极限,计算">' +
+      '<datalist id="edTgList">' + (b.index && b.index.tags || []).map(function (x) {
+        return '<option value="' + esc(x.name) + '">';
+      }).join('') + '</datalist></div>' +
+      '<div class="row wrap"><div class="inline"><span>分值</span><input type="number" min="0" step="0.5" class="num" id="edScore" value="' + (q.score || 2) + '"></div></div>' +
       '</div>' +
       '<div class="row wrap"><button class="btn ghost" data-act="edCancel">取消</button>' +
       '<button class="btn pri" data-act="edSave">保存这道题</button></div>';
@@ -420,8 +508,9 @@
     var stem = (document.getElementById('edStem') || {}).value || '';
     var ana = (document.getElementById('edAna') || {}).value || '';
     var score = Number((document.getElementById('edScore') || {}).value) || undefined;
-    var tags = ((document.getElementById('edTags') || {}).value || '').split(/[,，]/).map(function (s) { return s.trim(); }).filter(Boolean);
-    var out = Object.assign({}, q, { stem: stem.trim(), analysis: ana.trim(), score: score, tags: tags });
+    var tags = ((document.getElementById('edTags') || {}).value || '').split(/[,，;；/、]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+    var chapter = ((document.getElementById('edChapter') || {}).value || '').trim().slice(0, 40);
+    var out = Object.assign({}, q, { stem: stem.trim(), analysis: ana.trim(), score: score, tags: tags, chapter: chapter });
 
     if (q.type === 'single' || q.type === 'multiple') {
       var opts = [];
@@ -538,6 +627,28 @@
         TK.save(true); TK.render();
         break;
       }
+      case 'copySeed':
+        TK.copyText(S && S.seed ? S.seed : '', '种子已复制');
+        return;
+      case 'sameSeed':
+        if (!S) return;
+        (function () {
+          var b2 = bank(S.bankId);
+          if (!b2) return;
+          var counts = {};
+          C.TYPE_ORDER.forEach(function (k) { counts[k] = 0; });
+          S.questions.forEach(function (q) { counts[q.type] = (counts[q.type] || 0) + 1; });
+          var pick = C.pickQuestions(b2.questions, {
+            counts: counts, order: 'random', seed: S.seed, chapters: S.chapters, tags: S.tags
+          }).slice(0, S.questions.length);
+          if (!pick.length) { TK.toast('这套题现在已经凑不齐了', 'err'); return; }
+          TK.startSession({
+            bankId: S.bankId, ids: pick.map(function (q) { return q.id; }), mode: S.mode,
+            feedback: S.feedback, limitMin: S.deadline ? Math.round((S.deadline - S.startedAt) / 60000) : 0,
+            order: 'random', seed: S.seed, chapters: S.chapters, tags: S.tags
+          });
+        })();
+        return;
       case 'again':
         TK.startSession({ bankId: S.bankId, ids: S.questions.map(function (x) { return x.id; }), mode: S.mode, feedback: S.feedback });
         break;

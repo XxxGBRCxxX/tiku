@@ -258,8 +258,60 @@
     return a;
   }
 
-  /* spec：{counts:{single:10,...}, order:'random'|'seq', pool:[ids], rnd}
-   * 规则：每种题型先按 pool 过滤再取 n 道；n 超过可用数就全给（不补别的题型，免得统计错位） */
+  /* ---------- 种子：同一串种子 → 同一套题 ---------- */
+
+  /* 字符串 → 32 位无符号整数（FNV-1a），空串给 0 */
+  function hashSeed(str) {
+    const t = String(str == null ? '' : str).trim();
+    let h = 0x811c9dc5;
+    for (let i = 0; i < t.length; i++) {
+      h ^= t.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h >>> 0;
+  }
+
+  /* mulberry32：短、稳、可复现 */
+  function mulberry32(a) {
+    let x = a >>> 0;
+    return function () {
+      x = (x + 0x6d2b79f5) >>> 0;
+      let t = x;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /* 给种子就复现，不给就用 Math.random */
+  function rndOf(seed) {
+    const t = String(seed == null ? '' : seed).trim();
+    return t ? mulberry32(hashSeed(t)) : Math.random;
+  }
+
+  /* 随机造一个 6 位种子，去掉容易看错的 0/o/1/l */
+  function randomSeed() {
+    const AB = 'abcdefghjkmnpqrstuvwxyz23456789';
+    let out = '';
+    for (let i = 0; i < 6; i++) out += AB[Math.floor(Math.random() * AB.length)];
+    return out;
+  }
+
+  /* 按章节 / 知识点筛题；chapters、tags 为空 = 不限 */
+  function filterQuestions(questions, spec) {
+    const s = spec || {};
+    const chs = (s.chapters || []).filter(Boolean);
+    const tgs = (s.tags || []).filter(Boolean);
+    return (questions || []).filter((q) => {
+      if (chs.length && chs.indexOf(q.chapter) < 0) return false;
+      if (tgs.length && !(q.tags || []).some((t) => tgs.indexOf(t) >= 0)) return false;
+      return true;
+    });
+  }
+
+  /* spec：{counts:{single:10,...}, order:'random'|'seq', pool:[ids],
+   *        chapters:[…], tags:[…], seed:'abc123', rnd}
+   * 规则：先按章节/知识点筛池，再每种题型各取 n 道；n 超过可用数就全给（不补别的题型，免得统计错位） */
   function pickQuestions(questions, spec) {
     const s = spec || {};
     let pool = Array.isArray(s.questions) ? s.questions : (questions || []);
@@ -267,26 +319,37 @@
       const set = new Set(s.pool);
       pool = pool.filter((q) => set.has(q.id));
     }
+    pool = filterQuestions(pool, s);
+    const rnd = s.rnd || rndOf(s.seed);
     const counts = s.counts || {};
     const hasCount = TYPE_ORDER.some((k) => Number(counts[k]) > 0);
     if (!hasCount) {
-      return s.order === 'seq' ? pool.slice() : shuffle(pool, s.rnd);
+      return s.order === 'seq' ? pool.slice() : shuffle(pool, rnd);
     }
     const out = [];
     TYPE_ORDER.forEach((k) => {
       const n = Math.max(0, Math.floor(Number(counts[k]) || 0));
       if (!n) return;
       const of = pool.filter((q) => q.type === k);
-      const picked = s.order === 'seq' ? of.slice(0, n) : shuffle(of, s.rnd).slice(0, n);
+      const picked = s.order === 'seq' ? of.slice(0, n) : shuffle(of, rnd).slice(0, n);
       out.push.apply(out, picked);
     });
-    return s.order === 'seq' ? out : shuffle(out, s.rnd);
+    return s.order === 'seq' ? out : shuffle(out, rnd);
   }
 
   /* ---------------- 题库 ---------------- */
 
   function uid(prefix) {
     return (prefix || 'q') + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+  }
+
+  /* 知识点：数组、逗号分隔字符串都收；去掉空白与重复 */
+  function toTags(v) {
+    let list = [];
+    if (Array.isArray(v)) list = v;
+    else if (typeof v === 'string') list = v.split(/[,，;；\/、|]+/);
+    return list.map(disp).map((x) => x.replace(/^#/, '').trim()).filter(Boolean)
+      .filter((x, i, a) => a.indexOf(x) === i).slice(0, 8);
   }
 
   function normalizeQuestion(q, i) {
@@ -324,7 +387,8 @@
       analysis: disp(o.analysis || o.explain || ''),
       score: Number(o.score) > 0 ? Number(o.score) : undefined,
       partial: o.partial === undefined ? undefined : o.partial,
-      tags: Array.isArray(o.tags) ? o.tags.map(disp).filter(Boolean) : [],
+      chapter: disp(o.chapter || o.section || o.unit || ''),
+      tags: toTags(o.tags != null ? o.tags : (o.knowledge != null ? o.knowledge : o.points)),
       latex: Array.isArray(o.latex) ? o.latex.map(str).filter(Boolean) : undefined
     };
   }
@@ -349,8 +413,21 @@
       createdAt: o.createdAt || new Date().toISOString(),
       updatedAt: o.updatedAt || o.createdAt || new Date().toISOString(),
       counts: countTypes(questions),
+      index: buildIndex(questions),
       questions
     };
+  }
+
+  /* 章节 / 知识点索引：[{name, n}] 按出现顺序排 */
+  function buildIndex(questions) {
+    const ch = new Map();
+    const tg = new Map();
+    (questions || []).forEach((q) => {
+      if (q.chapter) ch.set(q.chapter, (ch.get(q.chapter) || 0) + 1);
+      (q.tags || []).forEach((t) => tg.set(t, (tg.get(t) || 0) + 1));
+    });
+    const toList = (m) => Array.from(m.entries()).map(([name, n]) => ({ name, n }));
+    return { chapters: toList(ch), tags: toList(tg) };
   }
 
   function countTypes(questions) {
@@ -807,7 +884,7 @@
     SCHEMA, TYPES, TYPE_ORDER,
     str, norm, normLoose, toNumber, judgeValue, splitKeys, keysToLetters,
     answerOf, maxScore, partialOf, grade,
-    shuffle, pickQuestions,
+    shuffle, pickQuestions, filterQuestions, hashSeed, rndOf, randomSeed, buildIndex,
     uid, normalizeQuestion, normalizeBank, countTypes, diffCounts, mergeBank,
     summarize, fmtDuration,
     parseText, parseJSONLoose, bankFromJSON, toPlain,

@@ -178,6 +178,29 @@
     return '<div class="empty"><div class="empty-ico">📭</div><p>' + esc(text) + '</p>' + (action || '') + '</div>';
   }
 
+  /* 内置题库：五科期末题库，点一下进本机题库（再点同名会合并/更新） */
+  function builtinBox() {
+    var all = window.TIKU_BUILTIN || {};
+    var ids = Object.keys(all);
+    if (!ids.length) return '';
+    var has = {};
+    state.banks.forEach(function (b) { has[b.name] = b.id; });
+    return '<section class="builtin"><div class="builtin-head"><h2>内置题库</h2>' +
+      '<span class="hint">五科期末 · 按章节和知识点筛着练</span></div>' +
+      '<div class="builtin-list">' + ids.map(function (id) {
+        var b = all[id];
+        var n = (b.questions || []).length;
+        var bi = b.index || C.buildIndex(b.questions);
+        var chs = (bi.chapters || []).length;
+        var tgs = (bi.tags || []).length;
+        var added = !!has[b.name];
+        return '<button class="builtin-item' + (added ? ' added' : '') + '" data-act="loadBuiltin" data-id="' + esc(id) + '">' +
+          '<b>' + esc(b.name) + '</b>' +
+          '<span>' + n + ' 题 · ' + chs + ' 章 · ' + tgs + ' 知识点</span>' +
+          '<i>' + (added ? '已在本机 · 点一下同步' : '点一下载入') + '</i></button>';
+      }).join('') + '</div></section>';
+  }
+
   function bankCard(b) {
     var c = b.counts || C.countTypes(b.questions);
     var favN = Object.keys(state.fav[b.id] || {}).length;
@@ -189,6 +212,11 @@
       (b.subject ? '<span class="tag">' + esc(b.subject) + '</span>' : '') +
       '</div>' +
       '<div class="chips">' + typeChips(c) + '<span class="chip muted">共 ' + c.total + ' 题</span></div>' +
+      (b.index && (b.index.chapters || []).length
+        ? '<div class="bk-idx">' + esc((b.index.chapters || []).map(function (x) { return x.name; }).slice(0, 2).join(' / ')) +
+          ((b.index.chapters || []).length > 2 ? ' 等 ' + b.index.chapters.length + ' 章' : '') +
+          ' · ' + (b.index.tags || []).length + ' 个知识点</div>'
+        : '') +
       '<div class="bank-meta">错题 ' + wrongN + ' · 收藏 ' + favN + ' · ' + dateText(b.updatedAt) + '</div>' +
       '<div class="bank-acts">' +
       '<button class="btn pri" data-act="practice" data-bank="' + esc(b.id) + '">开始练习</button>' +
@@ -221,6 +249,7 @@
       '<button class="btn block" data-act="wrong">错题本 <b>' + wrongN + '</b></button>' +
       '<button class="btn block" data-act="stats">统计 · 平均 ' + (rec.sessions ? rec.avgScore : '—') + '</button>' +
       '</div>' +
+      builtinBox() +
       (list.length
         ? '<div class="list">' + list.map(bankCard).join('') + '</div>'
         : emptyBox('还没有题库。点上面的「导入 / 新建题库」载入，或先看示例题库。',
@@ -545,6 +574,15 @@
       case 'demo':
         importBank(demoBank(), '示例题库');
         nav('home');
+        break;
+      case 'loadBuiltin':
+        (function () {
+          var id = t.getAttribute('data-id');
+          var raw = (window.TIKU_BUILTIN || {})[id];
+          if (!raw) { toast('这份内置题库没打包进来', 'err'); return; }
+          var b = importBank(JSON.parse(JSON.stringify(raw)), id);
+          if (b) nav('home');
+        })();
         break;
       case 'newBank':
         promptBox('新建题库', '题库名称', '新题库', function (name) {
