@@ -46,6 +46,17 @@
       (tgs.length ? '<div class="row"><button class="btn sm ghost" data-act="pickAll" data-scope="tg">全选</button>' +
         '<button class="btn sm ghost" data-act="pickNone" data-scope="tg">清空</button></div>' : '') +
       '</div>' +
+      (function () {
+        var dfs = idx.diffs || [];
+        if (!dfs.length) return '';
+        return '<div class="field"><label>难度 · 可多选（不选 = 全都要）</label>' +
+          '<div class="chips" data-pick="df">' + dfs.map(function (d) {
+            return '<button class="chip-pick d-' + d.key + '" data-v="' + d.key + '">' + esc(d.label) +
+              '<i>' + d.n + '</i></button>';
+          }).join('') + '</div>' +
+          '<div class="row"><button class="btn sm ghost" data-act="pickAll" data-scope="df">全选</button>' +
+          '<button class="btn sm ghost" data-act="pickNone" data-scope="df">清空</button></div></div>';
+      })() +
       '<div class="field"><label>按题型选题（0 = 不选这类）</label>' +
       '<div class="cnt-list">' + C.TYPE_ORDER.map(function (k) {
         var n = b.counts[k] || 0;
@@ -87,7 +98,7 @@
         .map(function (x) { return x.getAttribute('data-v'); });
     }
     function poolList() {
-      return C.filterQuestions(b.questions, { chapters: picked('ch'), tags: picked('tg') });
+      return C.filterQuestions(b.questions, { chapters: picked('ch'), tags: picked('tg'), diffs: picked('df') });
     }
     function readCounts() {
       var c = {};
@@ -208,14 +219,14 @@
       var counts = C.clampCounts(readCounts(), poolForGo).counts;
       var limit = Math.max(0, Number(document.getElementById('cfgLimit').value) || 0);
       var seed = String(seedEl.value || '').trim().slice(0, 40);
-      var cfg = { counts: counts, order: opt.order, seed: seed, chapters: picked('ch'), tags: picked('tg') };
+      var cfg = { counts: counts, order: opt.order, seed: seed, chapters: picked('ch'), tags: picked('tg'), diffs: picked('df') };
       var pickedList = C.pickQuestions(b.questions, cfg);
       if (!pickedList.length) { TK.toast('这个配置一道题都没选中', 'err'); return; }
       TK.closeModal();
       TK.startSession({
         bankId: b.id, ids: pickedList.map(function (q) { return q.id; }),
         mode: mode, feedback: opt.feedback, limitMin: limit, order: opt.order,
-        seed: seed, chapters: cfg.chapters, tags: cfg.tags
+        seed: seed, chapters: cfg.chapters, tags: cfg.tags, diffs: cfg.diffs
       });
     };
   };
@@ -237,6 +248,7 @@
       startedAt: Date.now(),
       seed: String(cfg.seed || ''),
       chapters: cfg.chapters || [],
+      diffs: cfg.diffs || [],
       tags: cfg.tags || [],
       limitMs: (cfg.limitMin || 0) * 60000,
       deadline: cfg.limitMin ? Date.now() + cfg.limitMin * 60000 : 0,
@@ -443,7 +455,7 @@
       at: new Date().toISOString(), bankId: S.bankId, bankName: S.bankName,
       mode: S.mode, total: S.result.total, score: S.result.score, max: S.result.max,
       right: right, wrong: wrong, half: half, empty: empty, usedMs: S.result.usedMs,
-      seed: S.seed || '', chapters: S.chapters || [], tags: S.tags || []
+      seed: S.seed || '', chapters: S.chapters || [], tags: S.tags || [], diffs: S.diffs || []
     });
     if (st.records.length > 500) st.records = st.records.slice(-500);
     /* 错题本 */
@@ -518,6 +530,8 @@
       var ans = answerText(q);
       return '<li class="ed-row"><button class="ed-main" data-act="edEdit" data-qid="' + esc(q.id) + '">' +
         '<span class="chip t-' + q.type + '">' + C.TYPES[q.type].short + '</span>' +
+        (q.diff ? '<span class="chip diff d-' + q.diff + '">' + C.diffLabel(q.diff) + '</span>' : '') +
+        (q.diff ? '<span class="chip diff d-' + q.diff + '">' + C.diffLabel(q.diff) + '</span>' : '') +
         '<span class="ed-stem">' + M(C.stripTex(q.stem).slice(0, 60)) + '</span>' +
         '<span class="ed-ans">' + esc(ans.slice(0, 16)) + '</span></button>' +
         '<button class="x" data-act="edDel" data-qid="' + esc(q.id) + '">×</button></li>';
@@ -543,6 +557,11 @@
       C.TYPE_ORDER.map(function (k) {
         return '<button class="seg' + (q.type === k ? ' on' : '') + '" data-act="edType" data-v="' + k + '">' + C.TYPES[k].label + '</button>';
       }).join('') + '</div></div>' +
+      '<div class="field"><label>难度</label><div class="segbar" id="edDiff">' +
+      C.DIFFS.map(function (d) {
+        return '<button class="seg' + (q.diff === d.key ? ' on' : '') + '" data-act="edDiff" data-v="' + d.key + '">' + d.label + '</button>';
+      }).join('') + '</div>' +
+      '<p class="hint">基础＝套定义/公式；中档＝两步变形；进阶＝综合与陷阱；考研＝变形；拓展＝少见结论。</p></div>' +
       '<div class="field"><label>题干</label><textarea id="edStem" class="area" rows="3">' + esc(q.stem) + '</textarea></div>' +
       (isChoice ? '<div class="field"><label>选项（点左边的圈设正确答案）</label><div id="edOpts">' +
         opts.map(function (o, i) {
@@ -589,7 +608,9 @@
     var score = Number((document.getElementById('edScore') || {}).value) || undefined;
     var tags = ((document.getElementById('edTags') || {}).value || '').split(/[,，;；/、]+/).map(function (s) { return s.trim(); }).filter(Boolean);
     var chapter = ((document.getElementById('edChapter') || {}).value || '').trim().slice(0, 40);
-    var out = Object.assign({}, q, { stem: stem.trim(), analysis: ana.trim(), score: score, tags: tags, chapter: chapter });
+    var dsel = document.querySelector('#edDiff .seg.on');
+    var diff = dsel ? dsel.getAttribute('data-v') : '';
+    var out = Object.assign({}, q, { stem: stem.trim(), analysis: ana.trim(), score: score, tags: tags, chapter: chapter, diff: diff });
 
     if (q.type === 'single' || q.type === 'multiple') {
       var opts = [];
@@ -761,6 +782,11 @@
       case 'edType':
         if (!editing.draft) break;
         editing.draft = C.normalizeQuestion(Object.assign({}, editing.draft, { type: t.getAttribute('data-v'), options: [], answer: [] }), 0);
+        TK.render();
+        break;
+      case 'edDiff':
+        if (!editing.draft) break;
+        editing.draft.diff = t.getAttribute('data-v');
         TK.render();
         break;
       case 'edJudge':

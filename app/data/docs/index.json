@@ -1,0 +1,47 @@
+[
+  {
+    "id": "math",
+    "name": "高等数学 B 期末复习讲义（同济八版·上册）",
+    "subject": "数学",
+    "chapters": 7,
+    "sections": 56,
+    "chars": 16472,
+    "file": "math.json"
+  },
+  {
+    "id": "english",
+    "name": "大学英语《综合教程 2》期末复习讲义",
+    "subject": "英语",
+    "chapters": 11,
+    "sections": 30,
+    "chars": 21803,
+    "file": "english.json"
+  },
+  {
+    "id": "chem",
+    "name": "大学化学（无机及分析化学）期末复习讲义",
+    "subject": "化学",
+    "chapters": 14,
+    "sections": 99,
+    "chars": 26418,
+    "file": "chem.json"
+  },
+  {
+    "id": "politics",
+    "name": "思想道德与法治（2023 年版）期末复习讲义",
+    "subject": "思政",
+    "chapters": 11,
+    "sections": 69,
+    "chars": 13831,
+    "file": "politics.json"
+  },
+  {
+    "id": "ai",
+    "name": "人工智能导论 期末复习讲义",
+    "subject": "人工智能",
+    "chapters": 12,
+    "sections": 49,
+    "chars": 13163,
+    "file": "ai.json"
+  }
+]

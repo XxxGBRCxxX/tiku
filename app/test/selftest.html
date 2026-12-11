@@ -30,10 +30,6 @@
 </script>
 
 <script src="../assets/zip.js"></script>
-<script>
-  /* 自检必须从空存储开始：浏览器里用着的时候跑一遍，也不受已有记录干扰 */
-  try { localStorage.clear(); } catch (e) {}
-</script>
 <script src="../assets/docx.js"></script>
 <script src="../assets/bank-core.js"></script>
 <script src="../assets/app.js"></script>
@@ -114,13 +110,14 @@
     var btn = document.querySelector('[data-act="submit"]');
     ok('有交卷按钮', !!btn);
     if (btn) btn.click();
+    var recsBefore = TK.state().records.length;
     var cf = document.querySelector('#modalWrap #okBtn');
     ok('交卷前有确认', !!cf);
     if (cf) cf.click();
     setTimeout(function () {
       var h = document.getElementById('app').innerHTML;
       ok('结果页出现得分', h.indexOf('result-hero') >= 0);
-      eq('记录已落库', TK.state().records.length, 1);
+      eq('记录已落库', TK.state().records.length, recsBefore + 1);
       ok('错题本有收错题', Object.keys(TK.state().wrong[parsed.id] || {}).length >= 1);
 
       /* 4. Word 导出 */
@@ -147,6 +144,45 @@
       eq('mixHtml 非公式部分保留', C.mixHtml('当 $x=1$ 时'), '当 <span class="m">x=1</span> 时');
       ok('mixHtml 转义尖括号', C.mixHtml('<b>').indexOf('&lt;b&gt;') === 0);
       eq('stripTex 摘成纯文本', C.stripTex('$\\frac{1}{2}$ 分').replace(/\s+/g, ' '), '1/2 分');
+
+      /* 6.5 难度：五档、认中文/英文/数字，认不出回空串 */
+      (function () {
+        eq('五档顺序', C.DIFFS.map(function (d) { return d.key; }), ['basic', 'mid', 'advanced', 'kaoyan', 'extend']);
+        eq('中文基础', C.toDiff('基础'), 'basic');
+        eq('中文中档', C.toDiff('中档'), 'mid');
+        eq('难度系数写法', C.toDiff('难度系数 3'), 'advanced');
+        eq('英文 hard', C.toDiff('hard'), 'advanced');
+        eq('数字 1', C.toDiff('1'), 'basic');
+        eq('认不出回空串', C.toDiff('★'), '');
+        eq('空值回空串', C.toDiff(''), '');
+        var q = C.normalizeQuestion({ type: 'single', stem: 'x', options: ['A.1'], answer: 'A', difficulty: '考研' }, 0);
+        eq('difficulty 字段也能读', q.diff, 'kaoyan');
+        eq('difficulty 未给 = 空', C.normalizeQuestion({ type: 'judge', stem: 'y', answer: 'T' }, 0).diff, '');
+        eq('难度中文标签', C.diffLabel('extend'), '拓展');
+        var bank = C.normalizeBank({ name: 'd', questions: [
+          { type: 'single', stem: 'a', options: ['A.1', 'B.2'], answer: 'A', diff: '基础' },
+          { type: 'single', stem: 'b', options: ['A.1', 'B.2'], answer: 'B', diff: '进阶' },
+          { type: 'judge', stem: 'c', answer: 'T', diff: '基础' }
+        ] });
+        eq('难度索引带计数', bank.index.diffs, [{ key: 'basic', label: '基础', n: 2 }, { key: 'advanced', label: '进阶', n: 1 }]);
+        eq('按难度筛', C.filterQuestions(bank.questions, { diffs: ['basic'] }).length, 2);
+        eq('难度多选取并集', C.filterQuestions(bank.questions, { diffs: ['basic', 'advanced'] }).length, 3);
+        eq('难度 + 章节取交集', C.filterQuestions(bank.questions, { diffs: ['advanced'], chapters: [] }).length, 1);
+        eq('不选难度 = 全都要', C.filterQuestions(bank.questions, { diffs: [] }).length, 3);
+      })();
+
+      /* 6.6 只留客观题：简答/论述类型一律丢掉 */
+      (function () {
+        eq('题型表里没有简答', !!C.TYPES.short, false);
+        eq('题型顺序只剩四种', C.TYPE_ORDER, ['single', 'multiple', 'judge', 'blank']);
+        var bank = C.normalizeBank({ name: 'e', questions: [
+          { type: 'short', stem: '简答题', answer: ['要点'] },
+          { type: '简答', stem: '中文简答', answer: ['要点'] },
+          { type: 'judge', stem: '判断题', answer: 'T' }
+        ] });
+        eq('简答题被丢掉', bank.questions.length, 1);
+        eq('留下的还是判断题', bank.questions[0].type, 'judge');
+      })();
 
       /* 7. 章节 / 知识点 / 种子 */
       (function () {
@@ -182,10 +218,10 @@
         ] }).questions;
         var c1 = C.clampCounts({ single: 99, judge: 9, multiple: 3, blank: 1, short: 2 }, qs);
         eq('单选压到实际题量', c1.counts.single, 2);
-        eq('没有的题型一律给 0', [c1.counts.multiple, c1.counts.blank, c1.counts.short], [0, 0, 0]);
+        eq('没有的题型一律给 0', [c1.counts.multiple, c1.counts.blank], [0, 0]);
         eq('合计不超过题库', c1.total, 3);
         eq('超了要报出来', c1.over.map(function (x) { return x.type + ':' + x.want + '>' + x.max; }),
-          ['single:99>2', 'multiple:3>0', 'judge:9>1', 'blank:1>0', 'short:2>0']);
+          ['single:99>2', 'multiple:3>0', 'judge:9>1', 'blank:1>0']);
         eq('抽题也不超', C.pickQuestions(qs, { counts: { single: 50, judge: 50 } }).length, 3);
         var seq = C.pickQuestions(qs, { counts: { single: 1 }, order: 'seq' }).map(function (q) { return q.stem; });
         eq('按顺序抽只出一题', seq, ['s1']);

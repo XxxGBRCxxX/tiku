@@ -17,10 +17,27 @@
     single:   { key: 'single',   label: '单选题',  short: '单', maxOptions: 8 },
     multiple: { key: 'multiple', label: '多选题',  short: '多', maxOptions: 8 },
     judge:    { key: 'judge',    label: '判断题',  short: '判', maxOptions: 0 },
-    blank:    { key: 'blank',    label: '填空题',  short: '填', maxOptions: 0 },
-    short:    { key: 'short',    label: '简答题',  short: '简', maxOptions: 0 }
+    blank:    { key: 'blank',    label: '填空题',  short: '填', maxOptions: 0 }
   };
-  const TYPE_ORDER = ['single', 'multiple', 'judge', 'blank', 'short'];
+  /* 只保留客观题：简答/论述这类主观题不再收，导入时按「认不出」丢掉 */
+  const TYPE_ORDER = ['single', 'multiple', 'judge', 'blank'];
+
+  /* 难度：键名写进 JSON 的 diff 字段，顺序就是从易到难 */
+  const DIFFS = [
+    { key: 'basic',    label: '基础',  note: '课后题、直接套定义/公式' },
+    { key: 'mid',      label: '中档',  note: '两步变形、常考题型' },
+    { key: 'advanced', label: '进阶',  note: '综合两三章、易错陷阱' },
+    { key: 'kaoyan',   label: '考研',  note: '考研与竞赛口味的变形' },
+    { key: 'extend',   label: '拓展',  note: '少见的角、扩展结论' }
+  ];
+  const DIFF_KEYS = DIFFS.map((d) => d.key);
+  const DIFF_ALIAS = {
+    basic: 'basic', easy: 'basic', '1': 'basic', 一: 'basic', 一级: 'basic', 简单: 'basic', 基础: 'basic', 容易: 'basic',
+    mid: 'mid', medium: 'mid', normal: 'mid', '2': 'mid', 二: 'mid', 二级: 'mid', 中档: 'mid', 中等: 'mid', 普通: 'mid', 适中: 'mid',
+    advanced: 'advanced', hard: 'advanced', '3': 'advanced', 三: 'advanced', 三级: 'advanced', 进阶: 'advanced', 困难: 'advanced', 难: 'advanced',
+    kaoyan: 'kaoyan', '4': 'kaoyan', pg: 'kaoyan', 四: 'kaoyan', 考研: 'kaoyan', 考研题: 'kaoyan',
+    extend: 'extend', extended: 'extend', extra: 'extend', '5': 'extend', 五: 'extend', 拓展: 'extend', 扩展: 'extend', 拔高: 'extend'
+  };
 
   /* ---------------- 文本归一 ---------------- */
 
@@ -297,14 +314,16 @@
     return out;
   }
 
-  /* 按章节 / 知识点筛题；chapters、tags 为空 = 不限 */
+  /* 按章节 / 知识点 / 难度筛题；三者都为空 = 不限 */
   function filterQuestions(questions, spec) {
     const s = spec || {};
     const chs = (s.chapters || []).filter(Boolean);
     const tgs = (s.tags || []).filter(Boolean);
+    const dfs = (s.diffs || []).filter(Boolean);
     return (questions || []).filter((q) => {
       if (chs.length && chs.indexOf(q.chapter) < 0) return false;
       if (tgs.length && !(q.tags || []).some((t) => tgs.indexOf(t) >= 0)) return false;
+      if (dfs.length && dfs.indexOf(q.diff) < 0) return false;
       return true;
     });
   }
@@ -369,6 +388,20 @@
       .filter((x, i, a) => a.indexOf(x) === i).slice(0, 8);
   }
 
+  /* 难度归一：认中文、认英文、认 1~5；认不出回空串（不猜） */
+  function toDiff(v) {
+    const t = norm(v).toLowerCase().replace(/难度|系数/g, '').trim();
+    if (!t) return '';
+    if (DIFF_ALIAS[t]) return DIFF_ALIAS[t];
+    for (const k of DIFF_KEYS) if (t.indexOf(k) === 0 || t.indexOf(DIFFS.find((d) => d.key === k).label) === 0) return k;
+    return '';
+  }
+
+  function diffLabel(key) {
+    const d = DIFFS.find((x) => x.key === key);
+    return d ? d.label : '';
+  }
+
   function normalizeQuestion(q, i) {
     const o = q && typeof q === 'object' ? q : {};
     let type = str(o.type || '').toLowerCase();
@@ -376,7 +409,7 @@
       if (/多选|multiple|multi/.test(type)) type = 'multiple';
       else if (/判断|judge|bool/.test(type)) type = 'judge';
       else if (/填空|blank|fill/.test(type)) type = 'blank';
-      else if (/简答|short|essay/.test(type)) type = 'short';
+      else if (/简答|short|essay|论述|名词解释/.test(type)) type = '';
       else type = (o.options && o.options.length ? 'single' : 'blank');
     }
     const options = (Array.isArray(o.options) ? o.options : []).map((x, k) => {
@@ -405,6 +438,7 @@
       score: Number(o.score) > 0 ? Number(o.score) : undefined,
       partial: o.partial === undefined ? undefined : o.partial,
       chapter: disp(o.chapter || o.section || o.unit || ''),
+      diff: toDiff(o.diff != null ? o.diff : (o.difficulty != null ? o.difficulty : o.level)),
       tags: toTags(o.tags != null ? o.tags : (o.knowledge != null ? o.knowledge : o.points)),
       latex: Array.isArray(o.latex) ? o.latex.map(str).filter(Boolean) : undefined
     };
@@ -414,7 +448,7 @@
     const o = raw && typeof raw === 'object' ? raw : {};
     const list = Array.isArray(o) ? o : (Array.isArray(o.questions) ? o.questions
       : (Array.isArray(o.items) ? o.items : (Array.isArray(o.data) ? o.data : [])));
-    const questions = list.map(normalizeQuestion).filter((q) => q.stem);
+    const questions = list.map(normalizeQuestion).filter((q) => q.stem && TYPE_ORDER.indexOf(q.type) >= 0);
     const seen = new Set();
     questions.forEach((q) => {
       while (seen.has(q.id)) q.id = uid('q');
@@ -439,12 +473,15 @@
   function buildIndex(questions) {
     const ch = new Map();
     const tg = new Map();
+    const df = new Map();
     (questions || []).forEach((q) => {
       if (q.chapter) ch.set(q.chapter, (ch.get(q.chapter) || 0) + 1);
       (q.tags || []).forEach((t) => tg.set(t, (tg.get(t) || 0) + 1));
+      if (q.diff) df.set(q.diff, (df.get(q.diff) || 0) + 1);
     });
     const toList = (m) => Array.from(m.entries()).map(([name, n]) => ({ name, n }));
-    return { chapters: toList(ch), tags: toList(tg) };
+    const diffs = DIFFS.filter((d) => df.get(d.key)).map((d) => ({ key: d.key, label: d.label, n: df.get(d.key) }));
+    return { chapters: toList(ch), tags: toList(tg), diffs };
   }
 
   function countTypes(questions) {
@@ -758,7 +795,18 @@
     emptyset: '∅', forall: '∀', exists: '∃', therefore: '∴', because: '∵',
     angle: '∠', perp: '⊥', parallel: '∥', degree: '°', circ: '°',
     cdots: '⋯', ldots: '…', dots: '…', prime: '′',
-    quad: ' ', qquad: '  '
+    quad: ' ', qquad: '  ',
+    ominus: '⊖', oplus: '⊕', otimes: '⊗', odot: '⊙',
+    rightleftharpoons: '⇌', leftrightharpoons: '⇋', longrightarrow: '⟶', longleftarrow: '⟵',
+    uparrow: '↑', downarrow: '↓', cong: '≅', ll: '≪', gg: '≫',
+    varnothing: '∅', degree: '°', triangle: '△', square: '□', bullet: '•', prime2: '″'
+  };
+
+  /** 这些命令当「正体的词」输出（\sin、\lg …），不是符号也不是变量 */
+  var TEX_WORD = {
+    sin: 1, cos: 1, tan: 1, cot: 1, sec: 1, csc: 1, arcsin: 1, arccos: 1, arctan: 1,
+    lg: 1, ln: 1, log: 1, exp: 1, lim: 1, limsup: 1, liminf: 1, max: 1, min: 1,
+    sup: 1, inf: 1, det: 1, dim: 1, gcd: 1, mod: 1, bmod: 1, pmod: 1
   };
 
   /** 取一个花括号组（支持嵌套），返回 [内容, 结束下标] */
@@ -817,9 +865,16 @@
               '√<span class="rad">' + texRun(sg[0]) + '</span></span>';
             continue;
           }
-          if (name === 'text' || name === 'mathrm' || name === 'operatorname') {
+          if (name === 'text' || name === 'textrm' || name === 'mbox') {
+            /* \text{…} 里是字面文字：只转义，不当下标上标解析 */
             var tg = texGroup(src, i); i = tg[1];
-            out += escT(corePlain(tg[0]));
+            out += escT(tg[0].replace(/~/g, ' '));
+            continue;
+          }
+          if (name === 'mathrm' || name === 'operatorname' || name === 'mathbf' || name === 'mathit') {
+            /* 正体/粗体：下标、上标、\cdot 都要留着，只换字体 */
+            var rg = texGroup(src, i); i = rg[1];
+            out += '<span class="rm">' + texRun(rg[0]) + '</span>';
             continue;
           }
           if (name === 'left' || name === 'right' || name === 'big' || name === 'Big' ||
@@ -827,12 +882,15 @@
             continue;
           }
           if (TEX_SYM[name] != null) { out += TEX_SYM[name]; continue; }
-          out += name;   // \sin \cos \lim \max …
+          if (TEX_WORD[name]) { out += escT(name); continue; }
+          /* 认不出的命令宁可不出声，也不能把 ominus 这种词根印到屏幕上 */
+          continue;
           continue;
         }
         var nxt = src[i + 1] || '';
         if (TEX_SYM[nxt] != null) { out += TEX_SYM[nxt]; i += 2; continue; }
         if (nxt === '\\') { out += '<br>'; i += 2; continue; }
+        if (nxt === ' ') { out += ' '; i += 2; continue; }
         if (nxt === ',' || nxt === ';' || nxt === ':' || nxt === '!') { i += 2; continue; }
         if ('{}%_&#$'.indexOf(nxt) >= 0) { out += escT(nxt); i += 2; continue; }
         i += 2;
@@ -898,7 +956,7 @@
   }
 
   return {
-    SCHEMA, TYPES, TYPE_ORDER,
+    SCHEMA, TYPES, TYPE_ORDER, DIFFS, DIFF_KEYS, toDiff, diffLabel,
     str, norm, normLoose, toNumber, judgeValue, splitKeys, keysToLetters,
     answerOf, maxScore, partialOf, grade,
     shuffle, pickQuestions, filterQuestions, clampCounts, hashSeed, rndOf, randomSeed, buildIndex,

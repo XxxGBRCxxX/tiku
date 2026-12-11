@@ -71,7 +71,8 @@
       prefs: {
         theme: 'auto',
         font: 'm',
-        counts: { single: 20, multiple: 10, judge: 10, blank: 10, short: 5 },
+        counts: { single: 20, multiple: 10, judge: 10, blank: 10 },
+        diffs: [],
         order: 'random',
         feedback: 'per',
         limitMin: 0,
@@ -165,6 +166,10 @@
     $$('.tab').forEach(function (el) {
       el.classList.toggle('on', el.getAttribute('data-tab') === (route.view === 'bank' ? 'home' : route.view));
     });
+    if (route.view === 'read' && window.TikuReader) {
+      window.TikuReader.render(render);
+      window.TikuReader.mount();
+    }
     if (typeof TK.afterRender === 'function') TK.afterRender(route);
   }
 
@@ -324,6 +329,13 @@
 
   VIEWS.wrong = function () { return poolView('wrong'); };
   VIEWS.fav = function () { return poolView('fav'); };
+
+  /* ---------------- 视图：文档阅读 ---------------- */
+
+  VIEWS.read = function () {
+    if (!window.TikuReader) return '<div class="empty">阅读器脚本没加载（assets/reader.js）</div>';
+    return window.TikuReader.page();
+  };
 
   /* ---------------- 视图：统计 ---------------- */
 

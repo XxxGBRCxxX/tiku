@@ -23,6 +23,7 @@
 - **章节 / 知识点**：每道题可标章节与多个知识点，抽题时按章节、按知识点**多选**，两边都选取交集。
 - **随机种子**：填一串种子就复现同一套题（顺序也一样），结果页可复制种子、一键「同种子再来一套」。
 - **内置题库**：五科期末题库打包在应用里，首页点一下就载入（同名再点会按题 id 合并更新）。
+- **文档阅读**：内置五科复习讲义（`docs/review/` 生成），像电子书一样**按页翻**，左边目录按「章 → 知识点」两级列，支持搜章节名直接跳；字号可调，进度自动记住。也能导入自己的 Word（`.docx`）/ Markdown（`.md`）/ 讲义 JSON，存在本机、可改名可删除。
 
 ## 目录
 
@@ -31,14 +32,19 @@ app/index.html            应用本体（单页）
 app/assets/app.js         题库管理、导入导出、提示词、统计
 app/assets/practice.js    练习 / 考试 / 背题 / 结果页 / 题库编辑器
 app/assets/bank-core.js   纯逻辑：解析、判分、抽题、统计、LaTeX 渲染（无 DOM，可单独跑）
-app/assets/zip.js         最小 zip 读写（读 docx 用）
-app/assets/docx.js        最小 docx 读写（导出 Word、导入 Word 用）
+app/assets/zip.js         最小 zip 写出器（导出 docx 用）
+app/assets/unzip.js       最小 zip 读入（导入 docx 用，DEFLATE 走 DecompressionStream）
+app/assets/docx.js        最小 docx 读写（导出 Word、题库 ↔ Word）
+app/assets/docxread.js    读 .docx 成「块」（标题级别按样式 + 字号兜底），再切成章/节
+app/assets/reader.js      文档阅读器：分页、目录跳转、字号、进度记忆、导入
 app/assets/builtin/       内置题库（builtin.js 一份打包 + 每科 .json + manifest）
+app/data/docs/            内置讲义（index.json + 每科一份，由 tools/md2doc.py 生成）
 app/assets/style.css      样式（浅色/深色两套）
 app/test/selftest.html    自检台，浏览器打开就跑
 banks/*.json              五科期末题库（见 docs/复习资料索引.md）
 docs/review/*.md|*.docx   五科复习资料
 tools/tiku-cli.js         命令行：md↔docx、json↔docx、校验题库
+tools/md2doc.py           docs/review/*.md → app/data/docs/*.json（阅读器数据）
 ```
 
 ## 题库格式
@@ -71,9 +77,15 @@ tools/tiku-cli.js         命令行：md↔docx、json↔docx、校验题库
 Word；重点用【重点】、易错用【易错】、易混用【易混】标出，化学与数学每章带例题。索引见
 [docs/复习资料索引.md](docs/复习资料索引.md)。
 
+同一份讲义也进了应用：底部「阅读」页里按章、按知识点翻页看，离线可用。改了 `docs/review/*.md` 之后跑一次
+
+```
+python tools/md2doc.py      # 重新生成 app/data/docs/*.json
+```
+
 ## 自检
 
-浏览器打开 `app/test/selftest.html`，全绿为过（当前 58 项：解析、判分、抽题、题量上限、统计、LaTeX 渲染、docx 往返）。自检页开头会先 `localStorage.clear()`，用着应用的时候跑也不会被已有记录干扰。
+浏览器打开 `app/test/selftest.html`，全绿为过（当前 78 项：解析、判分、抽题、题量上限、统计、LaTeX 渲染、docx 往返）。自检页开头会先 `localStorage.clear()`，用着应用的时候跑也不会被已有记录干扰。
 命令行侧：
 
 ```
