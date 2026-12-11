@@ -47,11 +47,20 @@
         '<button class="btn sm ghost" data-act="pickNone" data-scope="tg">清空</button></div>' : '') +
       '</div>' +
       '<div class="field"><label>按题型选题（0 = 不选这类）</label>' +
-      C.TYPE_ORDER.map(function (k) {
+      '<div class="cnt-list">' + C.TYPE_ORDER.map(function (k) {
         var n = b.counts[k] || 0;
-        return '<div class="inline"><span class="chip t-' + k + '">' + C.TYPES[k].label + '（' + n + '）</span>' +
-          '<input type="number" min="0" max="999" class="num" id="cfg-' + k + '" value="' + Math.min(p.counts[k] || 0, n) + '"></div>';
-      }).join('') +
+        return '<div class="cnt' + (n ? '' : ' none') + '" data-type="' + k + '">' +
+          '<span class="chip t-' + k + '">' + C.TYPES[k].label + '</span>' +
+          '<div class="stepper">' +
+          '<button class="stp" data-step="-1" data-t="' + k + '" type="button" aria-label="少一道">−</button>' +
+          '<input type="number" inputmode="numeric" min="0" max="' + n + '" step="1" class="num" id="cfg-' + k + '" value="' +
+            Math.max(0, Math.min(p.counts[k] || 0, n)) + '">' +
+          '<button class="stp" data-step="1" data-t="' + k + '" type="button" aria-label="多一道">＋</button>' +
+          '</div><span class="cap">/ ' + n + '</span></div>';
+      }).join('') + '</div>' +
+      '<div class="row"><button class="btn sm ghost" data-act="cntOne">各一题</button>' +
+      '<button class="btn sm ghost" data-act="cntFull">按题量填满</button>' +
+      '<button class="btn sm ghost" data-act="cntZero">清空</button></div>' +
       '<p class="hint" id="cfgPool">符合条件：' + b.questions.length + ' 题</p></div>' +
       '<div class="field"><label>顺序</label><div class="segbar" id="cfgOrder">' +
       '<button class="seg' + (p.order !== 'seq' ? ' on' : '') + '" data-opt="order" data-v="random">随机</button>' +
@@ -71,22 +80,56 @@
       '<button class="btn pri" id="cfgGo">开始</button>');
 
     var opt = { order: p.order || 'random', feedback: mode === 'recite' ? 'per' : (p.feedback || 'per') };
+    window.__cfgNoCount = mode === 'recite';
 
     function picked(scope) {
       return Array.prototype.slice.call(document.querySelectorAll('[data-pick="' + scope + '"] .chip-pick.on'))
         .map(function (x) { return x.getAttribute('data-v'); });
     }
-    function poolNow() {
-      var list = C.filterQuestions(b.questions, { chapters: picked('ch'), tags: picked('tg') });
-      var el = document.getElementById('cfgPool');
-      if (el) el.textContent = '符合条件：' + list.length + ' / ' + b.questions.length + ' 题';
+    function poolList() {
+      return C.filterQuestions(b.questions, { chapters: picked('ch'), tags: picked('tg') });
+    }
+    function readCounts() {
+      var c = {};
+      C.TYPE_ORDER.forEach(function (k) {
+        var el = document.getElementById('cfg-' + k);
+        c[k] = el ? Math.max(0, Math.floor(Number(el.value) || 0)) : 0;
+      });
+      return c;
+    }
+    /* 题量永远不得超过池子里现存的题：输入大了就压回去，并说明压到几 */
+    function poolNow(silent) {
+      var list = poolList();
+      var avail = C.countTypes(list);
+      var over = [];
       C.TYPE_ORDER.forEach(function (k) {
         var input = document.getElementById('cfg-' + k);
         if (!input) return;
-        var n = list.filter(function (q) { return q.type === k; }).length;
-        input.setAttribute('max', n);
-        input.title = '这一类现在有 ' + n + ' 题';
+        var max = avail[k] || 0;
+        input.setAttribute('max', max);
+        input.title = '这一类现在有 ' + max + ' 题（题库里一共 ' + (b.counts[k] || 0) + ' 题）';
+        var row = input.closest('.cnt');
+        if (row) row.classList.toggle('none', !max);
+        var cap = row && row.querySelector('.cap');
+        if (cap) cap.textContent = '/ ' + max;
+        var v = Math.floor(Number(input.value) || 0);
+        if (v > max) { input.value = max; over.push(C.TYPES[k].label + '最多 ' + max); }
+        if (v < 0) input.value = 0;
       });
+      var got = C.clampCounts(readCounts(), list);
+      var el = document.getElementById('cfgPool');
+      if (el) {
+        el.textContent = '符合条件：' + list.length + ' / ' + b.questions.length + ' 题' +
+          (got.total ? ' · 已选合计 ' + got.total + ' 题' : ' · 还没选题量');
+      }
+      var go = document.getElementById('cfgGo');
+      if (go) {
+        var block = !got.total && !window.__cfgNoCount;
+        go.disabled = block;
+        go.classList.toggle('is-off', block);
+        if (block) go.setAttribute('disabled', 'disabled'); else go.removeAttribute('disabled');
+      }
+      if (over.length && !silent) TK.toast(over.join('，'), 'warn');
       return list;
     }
     document.querySelectorAll('#modalWrap [data-pick] .chip-pick').forEach(function (btn) {
@@ -100,6 +143,45 @@
           x.classList.toggle('on', all);
         });
         poolNow();
+      };
+    });
+    document.querySelectorAll('#modalWrap .stp').forEach(function (btn) {
+      btn.onclick = function () {
+        var k = btn.getAttribute('data-t');
+        var input = document.getElementById('cfg-' + k);
+        if (!input) return;
+        var max = Math.floor(Number(input.getAttribute('max')) || 0);
+        var v = Math.floor(Number(input.value) || 0) + Number(btn.getAttribute('data-step'));
+        input.value = Math.max(0, Math.min(max, v));
+        poolNow(true);
+      };
+    });
+    C.TYPE_ORDER.forEach(function (k) {
+      var input = document.getElementById('cfg-' + k);
+      if (!input) return;
+      input.oninput = function () {
+        var max = Math.floor(Number(input.getAttribute('max')) || 0);
+        var v = Math.floor(Number(input.value) || 0);
+        if (v > max) { input.value = max; TK.toast(C.TYPES[k].label + '最多 ' + max + ' 题（题库里就这么多）', 'warn'); }
+        if (v < 0) input.value = 0;
+        poolNow(true);
+      };
+      input.onchange = function () { poolNow(true); };
+    });
+    document.querySelectorAll('#modalWrap [data-act^="cnt"]').forEach(function (btn) {
+      btn.onclick = function () {
+        var list = poolNow(true);
+        var avail = C.countTypes(list);
+        var mode = btn.getAttribute('data-act');
+        C.TYPE_ORDER.forEach(function (k) {
+          var input = document.getElementById('cfg-' + k);
+          if (!input) return;
+          var max = avail[k] || 0;
+          if (mode === 'cntZero') input.value = 0;
+          else if (mode === 'cntOne') input.value = max ? 1 : 0;
+          else input.value = max;
+        });
+        poolNow(true);
       };
     });
     document.querySelectorAll('#modalWrap [data-opt]').forEach(function (btn) {
@@ -122,11 +204,8 @@
     poolNow();
 
     document.getElementById('cfgGo').onclick = function () {
-      var counts = {};
-      C.TYPE_ORDER.forEach(function (k) {
-        var el = document.getElementById('cfg-' + k);
-        counts[k] = el ? Math.max(0, Math.min(999, Number(el.value) || 0)) : 0;
-      });
+      var poolForGo = poolList();
+      var counts = C.clampCounts(readCounts(), poolForGo).counts;
       var limit = Math.max(0, Number(document.getElementById('cfgLimit').value) || 0);
       var seed = String(seedEl.value || '').trim().slice(0, 40);
       var cfg = { counts: counts, order: opt.order, seed: seed, chapters: picked('ch'), tags: picked('tg') };

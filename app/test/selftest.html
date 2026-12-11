@@ -30,6 +30,10 @@
 </script>
 
 <script src="../assets/zip.js"></script>
+<script>
+  /* 自检必须从空存储开始：浏览器里用着的时候跑一遍，也不受已有记录干扰 */
+  try { localStorage.clear(); } catch (e) {}
+</script>
 <script src="../assets/docx.js"></script>
 <script src="../assets/bank-core.js"></script>
 <script src="../assets/app.js"></script>
@@ -167,6 +171,26 @@
         ok('随机种子 6 位', C.randomSeed().length === 6);
         var pool = C.filterQuestions(bank.questions, { chapters: ['第一章 极限'] });
         eq('筛完再抽只在本章里', C.pickQuestions(pool, { seed: 'k1' }).length, 2);
+      })();
+
+      /* 8. 题量上限：不能超过题库里该类题的数量 */
+      (function () {
+        var qs = C.normalizeBank({ name: 'c', questions: [
+          { type: 'single', stem: 's1', options: ['A.1', 'B.2'], answer: 'A' },
+          { type: 'single', stem: 's2', options: ['A.1', 'B.2'], answer: 'B' },
+          { type: 'judge', stem: 'j1', answer: '对' }
+        ] }).questions;
+        var c1 = C.clampCounts({ single: 99, judge: 9, multiple: 3, blank: 1, short: 2 }, qs);
+        eq('单选压到实际题量', c1.counts.single, 2);
+        eq('没有的题型一律给 0', [c1.counts.multiple, c1.counts.blank, c1.counts.short], [0, 0, 0]);
+        eq('合计不超过题库', c1.total, 3);
+        eq('超了要报出来', c1.over.map(function (x) { return x.type + ':' + x.want + '>' + x.max; }),
+          ['single:99>2', 'multiple:3>0', 'judge:9>1', 'blank:1>0', 'short:2>0']);
+        eq('抽题也不超', C.pickQuestions(qs, { counts: { single: 50, judge: 50 } }).length, 3);
+        var seq = C.pickQuestions(qs, { counts: { single: 1 }, order: 'seq' }).map(function (q) { return q.stem; });
+        eq('按顺序抽只出一题', seq, ['s1']);
+        eq('负数当 0', C.clampCounts({ single: -5 }, qs).counts.single, 0);
+        eq('小数向下取整', C.clampCounts({ single: 1.9 }, qs).counts.single, 1);
       })();
 
       document.getElementById('out').textContent =

@@ -312,6 +312,23 @@
   /* spec：{counts:{single:10,...}, order:'random'|'seq', pool:[ids],
    *        chapters:[…], tags:[…], seed:'abc123', rnd}
    * 规则：先按章节/知识点筛池，再每种题型各取 n 道；n 超过可用数就全给（不补别的题型，免得统计错位） */
+  /* 每个题型能抽多少：不得超过池子里该类题的数量（题量永远不会多过题库） */
+  function clampCounts(counts, questions) {
+    const pool = questions || [];
+    const out = {};
+    const over = [];
+    let total = 0;
+    TYPE_ORDER.forEach((k) => {
+      const max = pool.filter((q) => q.type === k).length;
+      const want = Math.max(0, Math.min(999, Math.floor(Number((counts || {})[k]) || 0)));
+      const n = Math.min(want, max);
+      if (want > max) over.push({ type: k, want: want, max: max });
+      out[k] = n;
+      total += n;
+    });
+    return { counts: out, total: total, over: over };
+  }
+
   function pickQuestions(questions, spec) {
     const s = spec || {};
     let pool = Array.isArray(s.questions) ? s.questions : (questions || []);
@@ -321,14 +338,14 @@
     }
     pool = filterQuestions(pool, s);
     const rnd = s.rnd || rndOf(s.seed);
-    const counts = s.counts || {};
+    const counts = clampCounts(s.counts || {}, pool).counts;
     const hasCount = TYPE_ORDER.some((k) => Number(counts[k]) > 0);
     if (!hasCount) {
       return s.order === 'seq' ? pool.slice() : shuffle(pool, rnd);
     }
     const out = [];
     TYPE_ORDER.forEach((k) => {
-      const n = Math.max(0, Math.floor(Number(counts[k]) || 0));
+      const n = counts[k];
       if (!n) return;
       const of = pool.filter((q) => q.type === k);
       const picked = s.order === 'seq' ? of.slice(0, n) : shuffle(of, rnd).slice(0, n);
@@ -884,7 +901,7 @@
     SCHEMA, TYPES, TYPE_ORDER,
     str, norm, normLoose, toNumber, judgeValue, splitKeys, keysToLetters,
     answerOf, maxScore, partialOf, grade,
-    shuffle, pickQuestions, filterQuestions, hashSeed, rndOf, randomSeed, buildIndex,
+    shuffle, pickQuestions, filterQuestions, clampCounts, hashSeed, rndOf, randomSeed, buildIndex,
     uid, normalizeQuestion, normalizeBank, countTypes, diffCounts, mergeBank,
     summarize, fmtDuration,
     parseText, parseJSONLoose, bankFromJSON, toPlain,
