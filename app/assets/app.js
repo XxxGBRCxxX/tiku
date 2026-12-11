@@ -126,6 +126,8 @@
   function touchBank(b) {
     b.updatedAt = nowISO();
     b.counts = C.countTypes(b.questions);
+    /* 题目改了，章节 / 知识点清单跟着重算，不然选题弹窗里还是旧的 */
+    b.index = C.buildIndex(b.questions);
   }
 
   /* ---------------- 主题 / 字号 ---------------- */
