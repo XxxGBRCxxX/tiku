@@ -215,7 +215,7 @@
           (chs.length > 2 ? ' 等 ' + chs.length + ' 章' : '') +
           ' · ' + (bi.tags || []).length + ' 个知识点</div>'
         : '') +
-      '<div class="bank-meta">点按钮会自动载入本机（同名再点一次就是更新）</div>' +
+      '<div class="bank-meta">内置题 · 按按钮即载入本机</div>' +
       '<div class="bank-acts">' +
       '<button class="btn pri" data-act="startBuiltin" data-mode="practice" data-id="' + esc(id) + '">开始练习</button>' +
       '<button class="btn" data-act="startBuiltin" data-mode="recite" data-id="' + esc(id) + '">背题</button>' +
@@ -274,7 +274,7 @@
       '<section class="hero">' +
       '<div class="hero-main"><h1>刷题宝典</h1>' +
       '<p>题库自己传 · 刷题/背题/错题/收藏一体 · 数据只存在这台设备</p></div>' +
-      '<div class="hero-stat"><b>' + (totalQ || '—') + '</b><span>题</span></div>' +
+      (totalQ ? '<div class="hero-stat"><b>' + totalQ + '</b><span>题</span></div>' : '') +
       '</section>' +
       '<div class="quick">' +
       '<button class="btn pri block" data-act="import">＋ 导入 / 新建题库</button>' +
