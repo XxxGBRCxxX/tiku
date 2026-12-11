@@ -3,7 +3,7 @@
 题库自己传、记录只留本机的刷题站。一个 `index.html` 打开就能用，不联网也能跑；数据全在浏览器的
 `localStorage` 里，没有账号、没有服务器。
 
-在线版：<https://XxxGBRCxxX.github.io/tiku/>（代码就在这个主页仓库的 `tiku/` 目录里）
+在线版：<https://XxxGBRCxxX.github.io/tiku/>｜源码仓库：<https://github.com/XxxGBRCxxX/tiku>（`app/` 是应用本体，`banks/` 是五科题库，`docs/` 是使用说明与复习讲义）
 本地版：双击 `app/index.html`
 
 ![题库页](docs/screenshots/01-bank.png)
