@@ -63,10 +63,10 @@
         return '<div class="cnt' + (n ? '' : ' none') + '" data-type="' + k + '">' +
           '<span class="chip t-' + k + '">' + C.TYPES[k].label + '</span>' +
           '<div class="stepper">' +
-          '<button class="stp" data-step="-1" data-t="' + k + '" type="button" aria-label="少一道">−</button>' +
+          '<button class="stp" data-step="-1" data-t="' + k + '" type="button" aria-label="少一道">' + (TK.ICON ? TK.ICON.minus : '\u2212') + '</button>' +
           '<input type="number" inputmode="numeric" min="0" max="' + n + '" step="1" class="num" id="cfg-' + k + '" value="' +
             Math.max(0, Math.min(p.counts[k] || 0, n)) + '">' +
-          '<button class="stp" data-step="1" data-t="' + k + '" type="button" aria-label="多一道">＋</button>' +
+          '<button class="stp" data-step="1" data-t="' + k + '" type="button" aria-label="多一道">' + (TK.ICON ? TK.ICON.plus : '\uff0b') + '</button>' +
           '</div>' +
           '<button class="stp dice" data-rnd="' + k + '" type="button" aria-label="这一类随机一个数">' +
           '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="9" cy="9" r="1.3" fill="currentColor"/><circle cx="15" cy="15" r="1.3" fill="currentColor"/><circle cx="15" cy="9" r="1.3" fill="currentColor"/><circle cx="9" cy="15" r="1.3" fill="currentColor"/></svg></button>' +
@@ -378,7 +378,9 @@
     if (showAns) {
       var ansText = answerText(q);
       fb = '<div class="feedback ' + (g ? (g.ok ? 'ok' : (g.verdict === 'half' ? 'half' : 'bad')) : 'info') + '">' +
-        '<div class="fb-head">' + (g ? (g.ok ? '✓ 答对了' : (g.verdict === 'half' ? '△ 部分正确' : '✗ 答错了')) : '答案') +
+        '<div class="fb-head">' + (g ? (g.ok ? '<i class="i-ico ok">' + (TK.ICON ? TK.ICON.check : '✓') + '</i>答对了'
+          : (g.verdict === 'half' ? '<i class="i-ico mid">' + (TK.ICON ? TK.ICON.tri : '△') + '</i>部分正确'
+          : '<i class="i-ico bad">' + (TK.ICON ? TK.ICON.cross : '✗') + '</i>答错了')) : '答案') +
         (g ? ' <span class="pts">' + round2(g.score) + ' / ' + round2(g.max) + ' 分</span>' : '') + '</div>' +
         '<div class="fb-line"><b>正确答案：</b>' + esc(ansText) + '</div>' +
         (q.analysis ? '<div class="fb-line"><b>解析：</b>' + M(q.analysis) + '</div>' : '') +
@@ -537,7 +539,7 @@
     }
     var head = '<div class="quiz-top"><button class="btn ghost sm" data-act="home">返回</button>' +
       '<div class="quiz-title">编辑 · ' + esc(b.name) + '</div>' +
-      '<div class="quiz-right"><button class="btn pri sm" data-act="edAdd">＋ 新题</button></div></div>';
+      '<div class="quiz-right"><button class="btn pri sm" data-act="edAdd"><i class="i-ico">' + (TK.ICON ? TK.ICON.plus : '＋') + '</i>新题</button></div></div>';
 
     if (editing.draft) return head + draftForm(b, editing.draft);
 
@@ -588,7 +590,7 @@
             '<input type="text" class="input" data-optkey="' + esc(o.key) + '" value="' + esc(o.text) + '" placeholder="选项内容">' +
             '<button class="x" data-act="edDelOpt" data-i="' + i + '">×</button></div>';
         }).join('') + '</div>' +
-        '<button class="btn ghost sm" data-act="edAddOpt">＋ 加一个选项</button>' +
+        '<button class="btn ghost sm" data-act="edAddOpt"><i class="i-ico">' + (TK.ICON ? TK.ICON.plus : '＋') + '</i>加一个选项</button>' +
         (q.type === 'multiple' ? '<div class="inline"><span>少选给分</span><input type="text" class="num wide" id="edPartial" value="' +
           esc(q.partial == null ? '' : q.partial) + '" placeholder="如 1/4，留空 = 不给分"></div>' : '') +
         '</div>' : '') +

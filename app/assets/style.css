@@ -707,3 +707,12 @@ sub { vertical-align: sub; }
 .modal .x:hover { color: var(--fg); }
 .star svg { width: 20px; height: 20px; display: block; }
 .star { display: inline-flex; align-items: center; justify-content: center; }
+
+/* 内联 SVG 图标：跟文字基线走，不占额外行高 */
+.i-ico { display: inline-flex; align-items: center; justify-content: center; width: 1.05em; height: 1.05em; vertical-align: -.16em; margin-right: .35em; }
+.i-ico svg { width: 100%; height: 100%; display: block; }
+.i-ico.ok { color: var(--ok, #16a34a); }
+.i-ico.bad { color: var(--danger, #dc2626); }
+.i-ico.mid { color: var(--warn, #f59e0b); }
+.stepper .stp svg { width: 15px; height: 15px; display: block; margin: 0 auto; }
+.btn.sm .i-ico { width: .95em; height: .95em; }

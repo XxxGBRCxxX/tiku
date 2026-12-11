@@ -184,6 +184,11 @@
   var ICON = {
     bank: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
     dice: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="9" cy="9" r="1.3" fill="currentColor"/><circle cx="15" cy="15" r="1.3" fill="currentColor"/><circle cx="15" cy="9" r="1.3" fill="currentColor"/><circle cx="9" cy="15" r="1.3" fill="currentColor"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    minus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    cross: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+    tri: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6l7 12H5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
     inbox: '<svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="M4 13h4l2 3h4l2-3h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 5h14l2 8v6H3v-6l2-8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>'
   };
 
@@ -277,7 +282,7 @@
       (totalQ ? '<div class="hero-stat"><b>' + totalQ + '</b><span>题</span></div>' : '') +
       '</section>' +
       '<div class="quick">' +
-      '<button class="btn pri block" data-act="import">＋ 导入 / 新建题库</button>' +
+      '<button class="btn pri block" data-act="import"><i class="i-ico">' + ICON.plus + '</i>导入 / 新建题库</button>' +
       '<button class="btn block" data-act="wrong">错题本 <b>' + wrongN + '</b></button>' +
       '<button class="btn block" data-act="stats">统计 · 平均 ' + (rec.sessions ? rec.avgScore : '—') + '</button>' +
       '</div>' +
@@ -866,6 +871,7 @@
   TK.VIEWS = VIEWS;
   TK.promptText = promptText;
   TK.uid = uid;
+  TK.ICON = ICON;
   TK.importBank = importBank;
   TK.addBank = addBank;
 
