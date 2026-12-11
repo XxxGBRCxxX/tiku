@@ -18,6 +18,12 @@
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
+  function normName(s) {
+    return String(s == null ? '' : s)
+      .replace(/[（(]/g, '').replace(/[）)]/g, '')
+      .replace(/[\s·・．.,，、_\-—]/g, '')
+      .toLowerCase();
+  }
   function pad(n) { return String(n).padStart(2, '0'); }
   function nowISO() { return new Date().toISOString(); }
   function dateText(iso) {
@@ -174,6 +180,13 @@
   }
 
   /* ---------------- 通用片段 ---------------- */
+  /* ---------------- 图标（全部内联 SVG，不引任何图标库） ---------------- */
+  var ICON = {
+    bank: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    dice: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="9" cy="9" r="1.3" fill="currentColor"/><circle cx="15" cy="15" r="1.3" fill="currentColor"/><circle cx="15" cy="9" r="1.3" fill="currentColor"/><circle cx="9" cy="15" r="1.3" fill="currentColor"/></svg>',
+    inbox: '<svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="M4 13h4l2 3h4l2-3h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 5h14l2 8v6H3v-6l2-8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>'
+  };
+
 
   function typeChips(counts) {
     return C.TYPE_ORDER.filter(function (k) { return counts[k]; }).map(function (k) {
@@ -182,30 +195,42 @@
   }
 
   function emptyBox(text, action) {
-    return '<div class="empty"><div class="empty-ico">📭</div><p>' + esc(text) + '</p>' + (action || '') + '</div>';
+    return '<div class="empty"><div class="empty-ico">' + ICON.inbox + '</div><p>' + esc(text) + '</p>' + (action || '') + '</div>';
   }
 
-  /* 内置题库：五科期末题库，点一下进本机题库（再点同名会合并/更新） */
-  function builtinBox() {
+  /* 内置题库：和本机题库一样直接排成卡片（图二那种），按钮一按就「载入 + 开练」 */
+  function builtinCard(id, b) {
+    var bi = b.index || C.buildIndex(b.questions);
+    var counts = C.countTypes(b.questions);
+    var chs = bi.chapters || [];
+    return '' +
+      '<article class="card bank bi" data-bi="' + esc(id) + '">' +
+      '<div class="bank-top">' +
+      '<div class="bank-name">' + esc(b.name) + '</div>' +
+      '<span class="tag tag-bi">内置</span>' +
+      '</div>' +
+      '<div class="chips">' + typeChips(counts) + '<span class="chip muted">共 ' + counts.total + ' 题</span></div>' +
+      (chs.length
+        ? '<div class="bk-idx">' + esc(chs.slice(0, 2).map(function (x) { return x.name; }).join(' / ')) +
+          (chs.length > 2 ? ' 等 ' + chs.length + ' 章' : '') +
+          ' · ' + (bi.tags || []).length + ' 个知识点</div>'
+        : '') +
+      '<div class="bank-meta">点按钮会自动载入本机（同名再点一次就是更新）</div>' +
+      '<div class="bank-acts">' +
+      '<button class="btn pri" data-act="startBuiltin" data-mode="practice" data-id="' + esc(id) + '">开始练习</button>' +
+      '<button class="btn" data-act="startBuiltin" data-mode="recite" data-id="' + esc(id) + '">背题</button>' +
+      '<button class="btn" data-act="startBuiltin" data-mode="exam" data-id="' + esc(id) + '">模拟考</button>' +
+      '</div></article>';
+  }
+
+  function builtinCards() {
     var all = window.TIKU_BUILTIN || {};
     var ids = Object.keys(all);
     if (!ids.length) return '';
     var has = {};
-    state.banks.forEach(function (b) { has[b.name] = b.id; });
-    return '<section class="builtin"><div class="builtin-head"><h2>内置题库</h2>' +
-      '<span class="hint">五科期末 · 按章节和知识点筛着练</span></div>' +
-      '<div class="builtin-list">' + ids.map(function (id) {
-        var b = all[id];
-        var n = (b.questions || []).length;
-        var bi = b.index || C.buildIndex(b.questions);
-        var chs = (bi.chapters || []).length;
-        var tgs = (bi.tags || []).length;
-        var added = !!has[b.name];
-        return '<button class="builtin-item' + (added ? ' added' : '') + '" data-act="loadBuiltin" data-id="' + esc(id) + '">' +
-          '<b>' + esc(b.name) + '</b>' +
-          '<span>' + n + ' 题 · ' + chs + ' 章 · ' + tgs + ' 知识点</span>' +
-          '<i>' + (added ? '已在本机 · 点一下同步' : '点一下载入') + '</i></button>';
-      }).join('') + '</div></section>';
+    state.banks.forEach(function (b) { has[normName(b.name)] = b.id; });
+    return ids.filter(function (id) { return !has[normName((all[id] || {}).name)]; })
+      .map(function (id) { return builtinCard(id, all[id]); }).join('');
   }
 
   function bankCard(b) {
@@ -249,17 +274,16 @@
       '<section class="hero">' +
       '<div class="hero-main"><h1>刷题宝典</h1>' +
       '<p>题库自己传 · 刷题/背题/错题/收藏一体 · 数据只存在这台设备</p></div>' +
-      '<div class="hero-stat"><b>' + totalQ + '</b><span>题</span></div>' +
+      '<div class="hero-stat"><b>' + (totalQ || '—') + '</b><span>题</span></div>' +
       '</section>' +
       '<div class="quick">' +
       '<button class="btn pri block" data-act="import">＋ 导入 / 新建题库</button>' +
       '<button class="btn block" data-act="wrong">错题本 <b>' + wrongN + '</b></button>' +
       '<button class="btn block" data-act="stats">统计 · 平均 ' + (rec.sessions ? rec.avgScore : '—') + '</button>' +
       '</div>' +
-      builtinBox() +
-      (list.length
-        ? '<div class="list">' + list.map(bankCard).join('') + '</div>'
-        : emptyBox('还没有题库。点上面的「导入 / 新建题库」载入，或先看示例题库。',
+      '<div class="list">' + builtinCards() + list.map(bankCard).join('') + '</div>' +
+      (list.length || builtinCards() ? '' :
+        emptyBox('还没有题库。点上面的「导入 / 新建题库」载入，或先看示例题库。',
           '<button class="btn pri" data-act="demo">载入示例题库</button>'));
 
   };
@@ -272,7 +296,8 @@
       '<div class="card">' +
       '<h3>① 选文件</h3>' +
       '<p class="hint">支持题库 JSON（本应用的格式，或学习通导出助手导出的 JSON）、纯文本 / Markdown。文件名会作为题库名。</p>' +
-      '<input type="file" id="fileIn" accept=".json,.txt,.md,.csv,application/json,text/plain" multiple>' +
+      '<input type="file" id="fileIn" accept=".json,.txt,.md,.csv,.zip,.docx,application/json,text/plain" multiple>' +
+      '<p class="hint">也可以整包导入：一个 zip 里放同名讲义（.md / .docx）加题库 .json，两个一起进。</p>' +
       '</div>' +
       '<div class="canvas-2col">' +
       '<div class="card">' +
@@ -502,7 +527,7 @@
       toast('这份数据里没有题目', 'err');
       return null;
     }
-    var same = state.banks.filter(function (b) { return b.name === bank.name; })[0];
+    var same = state.banks.filter(function (b) { return normName(b.name) === normName(bank.name); })[0];
     if (same) {
       bank.id = same.id;
       bank.createdAt = same.createdAt;
@@ -514,8 +539,15 @@
   }
 
   function importFile(file) {
-    var reader = new FileReader();
     var base = file.name.replace(/\.[^.]+$/, '');
+    /* 课程包：.md/.docx 讲义 + 题库 .json 打成一个 zip */
+    if (/\.(zip|docx)$/i.test(file.name)) {
+      if (!window.TikuReader || !window.TikuReader.importBundle) { toast('阅读模块没加载', 'err'); return; }
+      nav('read');
+      window.TikuReader.importBundle(file);
+      return;
+    }
+    var reader = new FileReader();
     reader.onload = function () {
       var text = String(reader.result || '');
       var bank = null;
@@ -596,6 +628,16 @@
           if (!raw) { toast('这份内置题库没打包进来', 'err'); return; }
           var b = importBank(JSON.parse(JSON.stringify(raw)), id);
           if (b) nav('home');
+        })();
+        break;
+      case 'startBuiltin':
+        (function () {
+          var bid = t.getAttribute('data-id');
+          var mode = t.getAttribute('data-mode') || 'practice';
+          var raw = (window.TIKU_BUILTIN || {})[bid];
+          if (!raw) { toast('这份内置题库没打包进来', 'err'); return; }
+          var b = importBank(JSON.parse(JSON.stringify(raw)), bid);
+          if (b) TK.startConfig(mode, b.id);
         })();
         break;
       case 'newBank':
@@ -824,6 +866,8 @@
   TK.VIEWS = VIEWS;
   TK.promptText = promptText;
   TK.uid = uid;
+  TK.importBank = importBank;
+  TK.addBank = addBank;
 
   var h = (location.hash || '').replace(/^#\//, '');
   if (h && VIEWS[h]) route.view = h;

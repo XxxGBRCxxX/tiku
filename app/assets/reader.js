@@ -120,14 +120,14 @@
 
     html += '<div class="rd-tools">' +
       '<button class="btn primary" data-rd="import">导入 Word / Markdown</button>' +
-      '<input type="file" id="rdFile" accept=".docx,.md,.markdown,.txt,.json" hidden>' +
+      '<input type="file" id="rdFile" accept=".docx,.md,.markdown,.txt,.json,.zip" hidden>' +
       '<span class="hint" id="rdImportHint"></span></div>';
 
     html += '<section class="builtin"><div class="builtin-head"><h2>内置讲义</h2>' +
       '<span class="hint">五科期末复习资料，与题库同源</span></div><div class="builtin-list">' +
       (idx.length ? idx.map(function (d) {
         return '<button class="builtin-item" data-rd="open" data-id="' + esc(d.id) + '">' +
-          '<b>' + C.mixHtml(d.name) + '</b>' +
+          '<b>' + rich(d.name) + '</b>' +
           '<span>' + d.chapters + ' 章 · ' + d.sections + ' 个知识点 · 约 ' + Math.round(d.chars / 100) / 10 + ' 千字</span>' +
           '<i>点一下开始读</i></button>';
       }).join('') : '<div class="empty">' + (st.loading ? '正在读目录…' : '没有内置讲义') + '</div>') +
@@ -172,19 +172,59 @@
     var head = body.length ? body[0] : '';
     var rest = body.slice(1);
     var h = '<div class="rd-tw"><table class="rd-table">';
-    if (head) h += '<thead><tr>' + cells(head).map(function (c) { return '<th>' + C.mixHtml(c) + '</th>'; }).join('') + '</tr></thead>';
+    if (head) h += '<thead><tr>' + cells(head).map(function (c) { return '<th>' + rich(c) + '</th>'; }).join('') + '</tr></thead>';
     h += '<tbody>' + rest.map(function (r) {
-      return '<tr>' + cells(r).map(function (c) { return '<td>' + C.mixHtml(c) + '</td>'; }).join('') + '</tr>';
+      return '<tr>' + cells(r).map(function (c) { return '<td>' + rich(c) + '</td>'; }).join('') + '</tr>';
     }).join('') + '</tbody></table></div>';
     return h;
   }
 
+  /* 颜色标记：讲义里写【重点】【易错】… 就直接染成对应颜色 */
+  var MARKS = { '重点': 'key', '易错': 'warn', '易混': 'mix', '记忆': 'mem', '拓展': 'ext', '考点': 'key',
+    '注意': 'warn', '技巧': 'ext', '口诀': 'mem', '例题': 'ext', '解': 'mem', '答': 'mem',
+    '提示': 'warn', '补充': 'ext', '结论': 'ext', '小结': 'ext', '辨析': 'mix' };
+
+  /* 行内 markdown：`code`、**粗体**、*斜体*、==高亮==、【重点】，公式交给 C.mixHtml */
+  function mdEsc(s) {
+    var toks = [];
+    function keep(html) { toks.push(html); return '\u0001' + (toks.length - 1) + '\u0001'; }
+    var t = String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    t = t.replace(/`([^`]+)`/g, function (_, x) { return keep('<code>' + x + '</code>'); });
+    t = t.replace(/\*\*([^*]+)\*\*/g, function (_, x) { return keep('<strong>' + x + '</strong>'); });
+    t = t.replace(/(^|[^*])\*([^*\s][^*]{0,80}?)\*/g, function (_, p1, x) { return p1 + keep('<em>' + x + '</em>'); });
+    t = t.replace(/==([^=]{1,120})==/g, function (_, x) { return keep('<mark>' + x + '</mark>'); });
+    t = t.replace(/【([^】]{1,4})】/g, function (m, w) {
+      var k = MARKS[w];
+      return k ? keep('<span class="mk mk-' + k + '">' + w + '</span>') : m;
+    });
+    return t.replace(/\u0001(\d+)\u0001/g, function (_, i) { return toks[Number(i)] || ''; });
+  }
+
+  /* 段落文本 → HTML：公式段原样交给 mixHtml，其余走 markdown */
+  function rich(text) {
+    var s0 = String(text == null ? '' : text);
+    var out = '', last = 0, m;
+    var re = /\$\$[\s\S]+?\$\$|\$[^$]+?\$/g;
+    while ((m = re.exec(s0))) {
+      out += mdEsc(s0.slice(last, m.index)) + C.mixHtml(m[0]);
+      last = m.index + m[0].length;
+    }
+    out += mdEsc(s0.slice(last));
+    return out;
+  }
+
+  function markOf(raw) {
+    var m = /^\s*【([^】]{1,4})】/.exec(raw);
+    return m && MARKS[m[1]] ? MARKS[m[1]] : '';
+  }
+
   function paraHtml(text) {
     var lines = String(text || '').split('\n');
-    var blocks = [];   /* {kind:'p'|'li'|'q'|'tbl', text:[] } */
+    var blocks = [];   /* {kind:'p'|'li'|'oli'|'q'|'tbl'|'h'|'hr', text:[], level:n} */
     var cur = null;
-    function push(kind) {
-      cur = { kind: kind, text: [] };
+    function push(kind, level) {
+      cur = { kind: kind, text: [], level: level || 0 };
       blocks.push(cur);
       return cur;
     }
@@ -200,17 +240,30 @@
         cur = null;
         continue;
       }
-      if (/^\s*[-*]\s+/.test(ln)) { push('li').text.push(ln.replace(/^\s*[-*]\s+/, '')); continue; }
-      if (/^\s*>\s+/.test(ln)) { push('q').text.push(ln.replace(/^\s*>\s+/, '')); continue; }
-      if (cur && cur.kind !== 'tbl') cur.text.push(t);
+      if (/^#{1,6}\s+/.test(t)) {   /* 页内标题（md 直接导入时会遇上） */
+        var lv = t.match(/^#+/)[0].length;
+        blocks.push({ kind: 'h', level: lv, text: [t.replace(/^#{1,6}\s+/, '')] });
+        cur = null;
+        continue;
+      }
+      if (/^([-*_]\s*){3,}$/.test(t)) { blocks.push({ kind: 'hr' }); cur = null; continue; }
+      if (/^\s*[-*+]\s+/.test(ln)) { push('li').text.push(ln.replace(/^\s*[-*+]\s+/, '')); continue; }
+      if (/^\s*\d+[.、)]\s+/.test(ln)) { push('oli').text.push(ln.replace(/^\s*\d+[.、)]\s+/, '')); continue; }
+      if (/^\s*>\s?/.test(ln)) { push('q').text.push(ln.replace(/^\s*>\s?/, '')); continue; }
+      if (cur && cur.kind !== 'tbl' && cur.kind !== 'h' && cur.kind !== 'hr') cur.text.push(t);
       else push('p').text.push(t);
     }
     return blocks.map(function (b) {
       if (b.kind === 'tbl') return tableHtml(b.rows);
+      if (b.kind === 'hr') return '<hr class="rd-hr">';
       var raw = b.text.reduce(joinLines, '');
-      if (b.kind === 'li') return '<div class="rd-li">• ' + C.mixHtml(raw) + '</div>';
-      if (b.kind === 'q') return '<blockquote>' + C.mixHtml(raw) + '</blockquote>';
-      return '<p>' + C.mixHtml(raw) + '</p>';
+      if (b.kind === 'h') return '<h3 class="rd-h lv' + b.level + '">' + rich(raw) + '</h3>';
+      var mk = markOf(raw);
+      if (b.kind === 'li') return '<div class="rd-li' + (mk ? ' li-' + mk : '') + '">• ' + rich(raw) + '</div>';
+      if (b.kind === 'oli') return '<div class="rd-li num' + (mk ? ' li-' + mk : '') + '">' + rich(raw) + '</div>';
+      if (b.kind === 'q') return '<blockquote>' + rich(raw) + '</blockquote>';
+      if (mk) return '<p class="rd-p p-' + mk + '">' + rich(raw) + '</p>';
+      return '<p>' + rich(raw) + '</p>';
     }).join('');
   }
 
@@ -226,8 +279,8 @@
     var html = '<div class="reader" data-font="' + fs + '">' +
       '<div class="rd-bar">' +
       '<button class="mini" data-rd="back">← 书架</button>' +
-      '<div class="rd-title"><b>' + C.mixHtml(doc.name) + '</b>' +
-      '<span>' + C.mixHtml(ch.title) + (sec.title ? ' · ' + C.mixHtml(sec.title) : '') +
+      '<div class="rd-title"><b>' + rich(doc.name) + '</b>' +
+      '<span>' + rich(ch.title) + (sec.title ? ' · ' + rich(sec.title) : '') +
       (pg.parts > 1 ? ' · ' + (pg.part + 1) + '/' + pg.parts : '') + '</span></div>' +
       '<button class="mini" data-rd="toc">目录</button>' +
       '<button class="mini" data-rd="font" data-v="-1">A-</button>' +
@@ -256,7 +309,7 @@
         if (!hit) return '';
         var on = (ci === pg.ch && si === pg.sec) ? ' on' : '';
         return '<button class="toc-sec' + on + '" data-rd="go" data-c="' + ci + '" data-s="' + si + '">' +
-          C.mixHtml(s.title || '（无标题）') + '</button>';
+          rich(s.title || '（无标题）') + '</button>';
       }).join('');
       if (!secs) return;
       rows += '<div class="toc-ch"><div class="toc-ch-t">' + C.mixHtml(c.title) + '</div>' + secs + '</div>';
@@ -325,7 +378,7 @@
   /* ---------------- 导入 ---------------- */
   function importFile(file) {
     var hint = document.getElementById('rdImportHint');
-    var name = (file.name || '').replace(/\.(docx|md|markdown|txt|json)$/i, '');
+    var name = (file.name || '').replace(/\.(docx|md|markdown|txt|json|zip)$/i, '');
     if (hint) hint.textContent = '正在解析 ' + file.name + '…';
     var lower = (file.name || '').toLowerCase();
     var done = function (doc) {
@@ -343,6 +396,29 @@
       if (hint) hint.textContent = '';
       toastErr('导入失败：' + (e && e.message ? e.message : e));
     };
+
+    if (/\.zip$/.test(lower)) {
+      var frz = new FileReader();
+      frz.onload = function () {
+        try {
+          bundleFromZip(new Uint8Array(frz.result), name).then(function (r) {
+            if (!r.doc && !r.bank) throw new Error('压缩包里没找到 .md / .docx / 题库 .json');
+            var parts = [];
+            if (r.bank) {
+              var b = (g.TK && g.TK.importBank) ? g.TK.importBank(r.bank, name) : null;
+              if (b) parts.push('题库「' + b.name + '」' + b.questions.length + ' 题');
+            }
+            if (r.doc) { done(r.doc); parts.push('讲义 ' + (r.doc.name || name)); }
+            else { st.mode = 'list'; render(); }
+            if (hint) hint.textContent = '';
+            toastOk('已导入：' + parts.join(' + '));
+          }).catch(fail);
+        } catch (e) { fail(e); }
+      };
+      frz.onerror = function () { fail(new Error('文件读不出来')); };
+      frz.readAsArrayBuffer(file);
+      return;
+    }
 
     if (lower.slice(-5) === '.json' || lower.slice(-4) === '.txt' || /\.(md|markdown)$/.test(lower)) {
       var fr = new FileReader();
@@ -379,10 +455,43 @@
     fr2.readAsArrayBuffer(file);
   }
 
+  /* 课程包：一个 zip 里放 .md/.docx 讲义 + 题库 .json，解出来一起导入 */
+  function bundleFromZip(u8, baseName) {
+    if (!g.TikuZip) return Promise.reject(new Error('解压模块没加载'));
+    return g.TikuZip.read(u8).then(function (zip) {
+      var names = (zip.names || []).filter(function (n) {
+        return n && !/__MACOSX/.test(n) && !/\/$/.test(n) && !/^\._/.test(n.split('/').pop());
+      });
+      var docP = null, bankRaw = null;
+      names.forEach(function (n) {
+        var low = n.toLowerCase();
+        var bytes = zip.files[n];
+        if (!bytes || !bytes.length) return;
+        if (/\.json$/.test(low)) {
+          try {
+            var obj = JSON.parse(new TextDecoder('utf-8').decode(bytes));
+            if (obj && obj.questions && obj.questions.length) bankRaw = obj;
+            else if (obj && obj.chapters) docP = Promise.resolve(normalizeDoc(obj, baseName));
+          } catch (e) { /* 不是 JSON 就跳过 */ }
+        } else if (/\.(md|markdown|txt)$/.test(low)) {
+          docP = Promise.resolve(mdToDoc(new TextDecoder('utf-8').decode(bytes), baseName));
+        } else if (/\.docx$/.test(low) && g.TikuDocx) {
+          docP = g.TikuDocx.read(bytes).then(function (blocks) { return g.TikuDocx.toDoc(blocks, baseName); });
+        }
+      });
+      return Promise.resolve(docP).then(function (doc) {
+        if (doc && !(doc.chapters || []).length) doc = null;
+        return { doc: doc, bank: bankRaw };
+      });
+    });
+  }
+
   /* 简易 markdown → doc（只认 # ## ###、普通段落、表格与列表行） */
   function mdToDoc(text, name) {
     var chapters = [], ch = null, sec = null;
     String(text).split('\n').forEach(function (line) {
+      var h1 = /^#\s+(.+)$/.exec(line);
+      if (h1 && !chapters.length && !ch) { name = h1[1].trim(); return; }
       if (/^###\s+/.test(line)) {
         sec = { title: line.replace(/^###\s+/, '').trim(), text: '' };
         if (!ch) { ch = { title: '前言', sections: [] }; chapters.push(ch); }
@@ -517,6 +626,7 @@
       return page();
     },
     open: open,
+    importBundle: function (file) { importFile(file); },
     state: st
   };
 })(window);

@@ -67,11 +67,16 @@
           '<input type="number" inputmode="numeric" min="0" max="' + n + '" step="1" class="num" id="cfg-' + k + '" value="' +
             Math.max(0, Math.min(p.counts[k] || 0, n)) + '">' +
           '<button class="stp" data-step="1" data-t="' + k + '" type="button" aria-label="多一道">＋</button>' +
-          '</div><span class="cap">/ ' + n + '</span></div>';
+          '</div>' +
+          '<button class="stp dice" data-rnd="' + k + '" type="button" aria-label="这一类随机一个数">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="9" cy="9" r="1.3" fill="currentColor"/><circle cx="15" cy="15" r="1.3" fill="currentColor"/><circle cx="15" cy="9" r="1.3" fill="currentColor"/><circle cx="9" cy="15" r="1.3" fill="currentColor"/></svg></button>' +
+          '<span class="cap">/ ' + n + '</span></div>';
       }).join('') + '</div>' +
       '<div class="row"><button class="btn sm ghost" data-act="cntOne">各一题</button>' +
       '<button class="btn sm ghost" data-act="cntFull">按题量填满</button>' +
+      '<button class="btn sm ghost" data-act="cntRand">四类随机</button>' +
       '<button class="btn sm ghost" data-act="cntZero">清空</button></div>' +
+      '<p class="hint">每行右边那颗骰子是「这一类在 0 ~ 上限之间随机取一个数」；四类随机就是四类各自摇一次。</p>' +
       '<p class="hint" id="cfgPool">符合条件：' + b.questions.length + ' 题</p></div>' +
       '<div class="field"><label>顺序</label><div class="segbar" id="cfgOrder">' +
       '<button class="seg' + (p.order !== 'seq' ? ' on' : '') + '" data-opt="order" data-v="random">随机</button>' +
@@ -167,6 +172,16 @@
         poolNow(true);
       };
     });
+    document.querySelectorAll('#modalWrap .stp.dice').forEach(function (btn) {
+      btn.onclick = function () {
+        var k = btn.getAttribute('data-rnd');
+        var input = document.getElementById('cfg-' + k);
+        if (!input) return;
+        var max = Math.floor(Number(input.getAttribute('max')) || 0);
+        input.value = max ? Math.floor(Math.random() * (max + 1)) : 0;
+        poolNow(true);
+      };
+    });
     C.TYPE_ORDER.forEach(function (k) {
       var input = document.getElementById('cfg-' + k);
       if (!input) return;
@@ -190,6 +205,7 @@
           var max = avail[k] || 0;
           if (mode === 'cntZero') input.value = 0;
           else if (mode === 'cntOne') input.value = max ? 1 : 0;
+          else if (mode === 'cntRand') input.value = max ? Math.floor(Math.random() * (max + 1)) : 0;
           else input.value = max;
         });
         poolNow(true);
@@ -377,7 +393,8 @@
       '<button class="btn ghost sm" data-act="quit">退出</button>' +
       '<div class="quiz-title">' + esc(S.bankName) + '</div>' +
       '<div class="quiz-right">' + (S.deadline ? '<span class="timer" id="timerText">' + leftText() + '</span>' : '') +
-      '<button class="star' + (isFav ? ' on' : '') + '" data-act="qFav" title="收藏本题">★</button></div>' +
+      '<button class="star' + (isFav ? ' on' : '') + '" data-act="qFav" title="收藏本题" aria-label="收藏本题">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.6l2.3 4.9 5.2.7-3.8 3.7.9 5.3L12 17.6 7.4 20.2l.9-5.3L4.5 10.2l5.2-.7z" fill="currentColor"/></svg></button></div>' +
       '</div>' +
       '<div class="progress"><i style="width:' + Math.round((doneN / total) * 100) + '%"></i></div>' +
       '<div class="quiz-meta"><span>第 ' + (S.idx + 1) + ' / ' + total + ' 题</span>' +
