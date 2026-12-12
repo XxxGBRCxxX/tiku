@@ -24,6 +24,16 @@
       .replace(/[\s·・．.,，、_\-—]/g, '')
       .toLowerCase();
   }
+  /* 题库名的主干：去掉「期末/复习/作业/题库」这些尾巴，用来认「同一份题库的旧版本」 */
+  function nameStem(s) {
+    var t = normName(s);
+    var last = '';
+    while (t && t !== last) {
+      last = t;
+      t = t.replace(/(期末|期中|复习|作业|练习|模拟|考试|题库|真题|试卷)+$/, '');
+    }
+    return t;
+  }
   function pad(n) { return String(n).padStart(2, '0'); }
   function nowISO() { return new Date().toISOString(); }
   function dateText(iso) {
@@ -269,6 +279,8 @@
       '<div class="bank-meta">错题 ' + wrongN + ' · 收藏 ' + favN + ' · ' + dateText(b.updatedAt) + '</div>' +
       '<div class="bank-acts">' +
       '<button class="btn pri" data-act="practice" data-bank="' + esc(b.id) + '">开始练习</button>' +
+      (window.TK && TK.savedSession && TK.savedSession(b.id)
+        ? '<button class="btn" data-act="resume" data-id="' + esc(b.id) + '">继续上次</button>' : '') +
       (wrongN ? '<button class="btn warn" data-act="wrongQuick" data-bank="' + esc(b.id) + '">错题速刷 ' + wrongN + '</button>' : '') +
       '<button class="btn" data-act="recite" data-bank="' + esc(b.id) + '">背题</button>' +
       '<button class="btn" data-act="exam" data-bank="' + esc(b.id) + '">模拟考</button>' +
@@ -303,6 +315,7 @@
       '</section>' +
       '<div class="quick">' +
       '<button class="btn pri block" data-act="import"><i class="i-ico">' + ICON.plus + '</i>导入 / 新建题库</button>' +
+      (list.length ? '<button class="btn block" data-act="tidy">整理题库</button>' : '') +
       '<button class="btn block" data-act="wrong">错题本 <b>' + wrongN + '</b></button>' +
       '<button class="btn block" data-act="stats">统计 · 平均 ' + (rec.sessions ? rec.avgScore : '—') + '</button>' +
       '</div>' +
@@ -548,6 +561,28 @@
     save(true);
   }
 
+  /* 本机题库里与内置题库重复的旧版本：名字主干相同，或同一学科但题更少 */
+  function tidyPlan() {
+    var all = window.TIKU_BUILTIN || {};
+    var bis = Object.keys(all).map(function (id) {
+      return { id: id, name: all[id].name, subject: all[id].subject,
+        n: (all[id].questions || []).length, stem: nameStem(all[id].name) };
+    }).filter(function (x) { return x.stem; });
+    var out = [];
+    state.banks.forEach(function (b) {
+      var stem = nameStem(b.name);
+      var hit = null;
+      bis.forEach(function (bi) {
+        if (hit || !stem) return;
+        if (stem === bi.stem) hit = bi;
+        else if (b.subject && bi.subject && b.subject === bi.subject && b.questions.length <= bi.n) hit = bi;
+      });
+      if (hit) out.push({ id: b.id, name: b.name, n: b.questions.length, into: hit.name });
+    });
+    return out;
+  }
+  var tidyPending = [];
+
   function importBank(raw, fallbackName) {
     var bank;
     try {
@@ -762,6 +797,35 @@
         promptBox('重命名', '题库名称', b0.name, function (v) {
           b0.name = v; touchBank(b0); save(true); render(); toast('已改名');
         });
+        break;
+      }
+      case 'tidy': {
+        tidyPending = tidyPlan();
+        if (!tidyPending.length) { toast('本机题库里没有和内置重复的旧版本'); break; }
+        var rows = tidyPending.map(function (x) {
+          return '<li><b>' + esc(x.name) + '</b>（' + x.n + ' 题）<span class="muted">→ 用内置的「' + esc(x.into) + '」</span></li>';
+        }).join('');
+        TK.modal('整理题库',
+          '<p class="hint">下面 ' + tidyPending.length + ' 份是本机题库里和内置题库重复的旧版本。删掉的只是题库本身与它的错题/收藏，练习统计还留着。</p>' +
+          '<ul class="tidy-list">' + rows + '</ul>',
+          '<button class="btn ghost" data-act="closeModal">取消</button>' +
+          '<button class="btn warn" data-act="tidyGo">删掉这 ' + tidyPending.length + ' 份</button>');
+        break;
+      }
+      case 'tidyGo': {
+        var gone = 0;
+        tidyPending.forEach(function (x) {
+          var i = state.banks.findIndex(function (b) { return b.id === x.id; });
+          if (i < 0) return;
+          state.banks.splice(i, 1);
+          delete state.wrong[x.id];
+          delete state.fav[x.id];
+          if (TK.dropSession) TK.dropSession(x.id);
+          gone++;
+        });
+        tidyPending = [];
+        save(true); TK.closeModal(); nav('home');
+        toast('清掉 ' + gone + ' 份旧题库');
         break;
       }
       case 'delBank':

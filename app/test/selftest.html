@@ -297,7 +297,45 @@
         ok('政治经济学知识点够多', Object.keys(tg).length >= 30, Object.keys(tg).length);
         var total = 0;
         Object.keys(all).forEach(function (k) { total += all[k].questions.length; });
-        eq('内置题量合计 1171', total, 1171);
+        eq('内置题量合计 1657', total, 1657);
+      })();
+
+      /* 13. AI 换成十讲作业题库 700 题；选题去重 + 按章分层；会话存档的键名 */
+      (function () {
+        var ai = (window.TIKU_BUILTIN || {}).ai;
+        ok('AI 题库在册', !!ai, ai && ai.name);
+        eq('AI 共 700 题', ai.questions.length, 700);
+        var types = {}, chs = {};
+        ai.questions.forEach(function (q) { types[q.type] = (types[q.type] || 0) + 1; if (q.chapter) chs[q.chapter] = 1; });
+        eq('AI 单选 500 / 判断 200', [types.single, types.judge], [500, 200]);
+        eq('AI 十讲', Object.keys(chs).length, 10);
+        ok('AI 每题都有答案', ai.questions.every(function (q) {
+          return q.type === 'judge' ? (q.answer === 'T' || q.answer === 'F') : (q.answer || []).length > 0;
+        }));
+        ok('AI 单选题都有四个选项', ai.questions.filter(function (q) { return q.type === 'single'; })
+          .every(function (q) { return q.options.length === 4 && q.options.every(function (o) { return o.text; }); }));
+
+        var qs = [];
+        ['甲', '乙', '丙'].forEach(function (ch) {
+          for (var i = 0; i < 5; i++) qs.push({ id: ch + i, type: 'single', stem: '题 ' + ch + i, options: [{ key: 'A', text: 'a' }], answer: ['A'], chapter: ch, tags: [], diff: '' });
+          qs.push({ id: ch + 'dup', type: 'single', stem: '题 ' + ch + '0', options: [{ key: 'A', text: 'a' }], answer: ['A'], chapter: ch, tags: [], diff: '' });
+        });
+        eq('同题干去重', C.dedupeByStem(qs).length, 15);
+        var pick = C.pickQuestions(qs, { counts: { single: 6 }, seed: 'fix1' });
+        var per = {};
+        pick.forEach(function (q) { per[q.chapter] = (per[q.chapter] || 0) + 1; });
+        eq('按章分层：三章各 2 道', [per['甲'], per['乙'], per['丙']], [2, 2, 2]);
+        eq('同一颗种子出同一套', C.pickQuestions(qs, { counts: { single: 6 }, seed: 'fix1' }).map(function (q) { return q.id; }).join(),
+          pick.map(function (q) { return q.id; }).join());
+        eq('要的比有的多就全给', C.pickQuestions(qs, { counts: { single: 99 }, seed: 'fix1' }).length, 15);
+        eq('配额不超过组内题量', C.allocate(10, [{ items: [1, 2] }, { items: [1, 2, 3, 4] }]), [2, 4]);
+        eq('配额按题量等分', C.allocate(6, [{ items: [1, 2, 3, 4] }, { items: [5, 6, 7, 8] }]), [3, 3]);
+        eq('配额补齐余数', C.allocate(5, [{ items: [1, 2, 3] }, { items: [4, 5, 6] }]), [3, 2]);
+
+        localStorage.setItem('tiku_sess_v1', JSON.stringify({ b1: { ids: ['q1'], idx: 0, answers: {}, remainMs: 60000 } }));
+        var back = JSON.parse(localStorage.getItem('tiku_sess_v1')).b1;
+        eq('会话存档能存能取', [back.ids.length, back.remainMs], [1, 60000]);
+        localStorage.removeItem('tiku_sess_v1');
       })();
 
       document.getElementById('out').textContent =

@@ -53,6 +53,7 @@ const SYMBOL = {
   leftrightarrows: '⇄', rightleftarrows: '⇄', nearrow: '↗', searrow: '↘',
   propto: '∝', sim: '∼', simeq: '≃', mapsto: '↦', leftrightarrow: '↔', ast: '∗',
   varnothing: '∅', angle: '∠', perp: '⊥', parallel: '∥', sum: '∑', prod: '∏', int: '∫',
+  square: '□', downarrow: '↓', uparrow: '↑', circlearrowleft: '↺', checkmark: '✓',
   oint: '∮', partial: '∂', nabla: '∇', sqrt: '√', in: '∈', notin: '∉', subset: '⊂',
   cup: '∪', cap: '∩', emptyset: '∅', forall: '∀', exists: '∃', therefore: '∴',
   because: '∵', degree: '°', circ: '°', prime: '′', ldots: '…', cdots: '⋯',
@@ -149,6 +150,346 @@ function toScript(text, map, fallback) {
   return out.join('');
 }
 
+/* LaTeX → runs（真上下标，Word 里 K_sp、x^{2}、A^{n+} 都对）
+ * 返回 [{t, sup, sub, up}]：up=true = 正体（数字、单位、函数名），否则按变量排斜体
+ */
+function texSegs(src) {
+  const s = String(src == null ? '' : src);
+  let i = 0;
+  const out = [];
+  const push = (t, f) => {
+    if (t === '' || t == null) return;
+    const last = out[out.length - 1];
+    if (last && !!last.sup === !!(f && f.sup) && !!last.sub === !!(f && f.sub) && !!last.up === !!(f && f.up)) {
+      last.t += t;
+    } else {
+      out.push({ t: String(t), sup: !!(f && f.sup), sub: !!(f && f.sub), up: !!(f && f.up) });
+    }
+  };
+  const readGroup = () => {
+    while (s[i] === ' ') i++;
+    if (s[i] === '{') {
+      const e = matchBrace(s, i);
+      if (e < 0) { const rest = s.slice(i + 1); i = s.length; return rest; }
+      const body = s.slice(i + 1, e);
+      i = e + 1;
+      return body;
+    }
+    if (s[i] === '\\') {                    // 单字符命令：^\theta、_\varphi 要把命令名整个读进来
+      const st = i;
+      i++;
+      if (/[a-zA-Z]/.test(s[i] || '')) { while (i < s.length && /[a-zA-Z]/.test(s[i])) i++; }
+      else i++;
+      return s.slice(st, i);
+    }
+    const ch = s[i] == null ? '' : s[i];
+    i++;
+    return ch;
+  };
+  while (i < s.length) {
+    const ch = s[i];
+    if (ch === '\\') {
+      i++;
+      const nx = s[i];
+      if (nx === '\\' || nx === ',' || nx === ' ' || nx === ';' || nx === ':') { i++; push(' '); continue; }
+      if (nx === '!' || nx === '&' || nx === '%' || nx === '$' || nx === '#' || nx === '_') { i++; push(nx); continue; }
+      if (nx === '{' || nx === '}') { i++; push(nx); continue; }
+      let name = '';
+      if (/[a-zA-Z]/.test(s[i] || '')) {
+        const st = i;
+        while (i < s.length && /[a-zA-Z]/.test(s[i])) i++;
+        name = s.slice(st, i);
+      }
+      if (name === 'frac' || name === 'dfrac' || name === 'tfrac') {
+        const a = texSegs(readGroup());
+        const b = texSegs(readGroup());
+        const at = a.map((x) => x.t).join('');
+        const bt = b.map((x) => x.t).join('');
+        const simple = a.length === 1 && b.length === 1 && /^[\w.]{1,3}$/.test(at + bt);
+        const maybeWrap = (segs) => {
+          const t = segs.map((x) => x.t).join('');
+          const need = /[\s+\-−/]/.test(t) || t.length > 6;
+          if (!need) return segs;
+          return [{ t: '(' }].concat(segs, [{ t: ')' }]);
+        };
+        (simple ? a : maybeWrap(a)).forEach((x) => push(x.t, x));
+        push('/');
+        (simple ? b : maybeWrap(b)).forEach((x) => push(x.t, x));
+        continue;
+      }
+      if (name === 'sqrt') {
+        while (s[i] === ' ') i++;
+        let deg = '';
+        if (s[i] === '[') {
+          const k = s.indexOf(']', i);
+          deg = s.slice(i + 1, k < 0 ? s.length : k);
+          i = (k < 0 ? s.length : k + 1);
+        }
+        const body = texSegs(readGroup());
+        if (deg) push(deg, { sup: true });
+        push('√', { up: true });
+        const t = body.map((x) => x.t).join('');
+        if (body.length > 1 || /[\s+\-−·×/]/.test(t)) {
+          push('(');
+          body.forEach((x) => push(x.t, x));
+          push(')');
+        } else body.forEach((x) => push(x.t, x));
+        continue;
+      }
+      if (name === 'mathrm' || name === 'text' || name === 'operatorname' || name === 'mathbf' || name === 'mathit') {
+        const body = texSegs(readGroup());
+        body.forEach((x) => push(x.t, { sup: x.sup, sub: x.sub, up: true }));
+        continue;
+      }
+      if (name === 'bar' || name === 'overline' || name === 'underline') {
+        const body = texSegs(readGroup());
+        body.forEach((x) => push(x.t, x));
+        push(name === 'underline' ? '\u0332' : '\u0304', { up: true });
+        continue;
+      }
+      if (name === 'xrightarrow' || name === 'xleftarrow' || name === 'xlongequal' || name === 'overrightarrow' ||
+          name === 'overleftarrow') {
+        readGroup();
+        push(name === 'xleftarrow' || name === 'overleftarrow' ? '←' : (name === 'xlongequal' ? '=' : '→'), { up: true });
+        continue;
+      }
+      if (name === 'left' || name === 'right' || name === 'bigl' || name === 'bigr' || name === 'big' || name === 'Big' ||
+          name === 'Bigl' || name === 'Bigr') {
+        continue;
+      }
+      if (SYMBOL[name] !== undefined) { push(SYMBOL[name], { up: true }); continue; }
+      if (FUNCS.indexOf(name) >= 0) {
+        const last = out[out.length - 1];
+        if (last && !/\s$/.test(last.t) && /[\w)⁾]$/.test(last.t)) push(' ');
+        push(name, { up: true });
+        continue;
+      }
+      push(name, { up: true });
+      continue;
+    }
+    if (ch === '^' || ch === '_') {
+      i++;
+      const flag = ch === '^' ? { sup: true } : { sub: true };
+      const body = texSegs(readGroup());
+      body.forEach((x) => push(x.t, { sup: x.sup || flag.sup, sub: x.sub || flag.sub, up: x.up }));
+      continue;
+    }
+    if (ch === '{' || ch === '}') {
+      if (ch === '{') {
+        const body = texSegs(readGroup());
+        body.forEach((x) => push(x.t, x));
+      } else i++;
+      continue;
+    }
+    if (ch === ' ') { i++; push(' '); continue; }
+    if (/[0-9]/.test(ch)) {
+      let d = '';
+      while (i < s.length && /[0-9.]/.test(s[i])) { d += s[i]; i++; }
+      push(d, { up: true });
+      continue;
+    }
+    if (/[A-Za-z]/.test(ch)) { i++; push(ch); continue; }
+    i++;
+    push(ch === '-' ? '−' : ch, { up: true });
+  }
+  return out;
+}
+
+function latexRuns(src, base) {
+  base = base || {};
+  const segs = texSegs(src);
+  const runs = [];
+  segs.forEach((x) => {
+    const o = Object.assign({}, base);
+    if (x.up) o.italic = false; else o.italic = true;
+    if (x.sup) { o.sup = 1; o.italic = false; }
+    if (x.sub) { o.sub = 1; o.italic = false; }
+    const r = run(x.t, o);
+    if (r) runs.push(r);
+  });
+  if (!runs.length) runs.push(run(' ', Object.assign({}, base, { italic: false })));
+  return runs;
+}
+
+
+/* ---------------- LaTeX → OMML（Word 原生公式） ----------------
+ * 目标：Word 里看到的是真正的分式、根式、上下标，而不是拆平的 a/b。
+ * 覆盖复习资料用到的子集：runs / \frac / \sqrt[n]{} / ^{} _{} / \mathrm{} / 常用符号与函数名。
+ * 认不出的命令一律降级成纯文本，绝不抛错（抛错回退到 latexRuns 的上标写法）。
+ */
+function texAst(src) {
+  const s = String(src == null ? '' : src);
+  let i = 0;
+  const group = () => {
+    while (s[i] === ' ') i++;
+    if (s[i] === '{') {
+      const e = matchBrace(s, i);
+      const body = s.slice(i + 1, e < 0 ? s.length : e);
+      i = e < 0 ? s.length : e + 1;
+      return texAst(body);
+    }
+    if (s[i] === '\\') {
+      const st = i;
+      i++;
+      if (/[a-zA-Z]/.test(s[i] || '')) { while (i < s.length && /[a-zA-Z]/.test(s[i])) i++; }
+      else i++;
+      return texAst(s.slice(st, i));
+    }
+    const ch = s[i] == null ? '' : s[i];
+    i++;
+    return ch ? [{ t: 'r', s: ch, up: true }] : [];
+  };
+  const out = [];
+  const takeLast = () => (out.length ? [out.pop()] : []);
+  while (i < s.length) {
+    const ch = s[i];
+    if (ch === ' ') { i++; out.push({ t: 'r', s: ' ', up: true }); continue; }
+    if (ch === '^' || ch === '_') {
+      i++;
+      const arg = group();
+      const base = out.length ? out[out.length - 1] : null;
+      if (ch === '^') {
+        if (base && base.t === 'sub') { out.pop(); out.push({ t: 'subsup', base: base.base, sub: base.sub, sup: arg }); }
+        else out.push({ t: 'sup', base: takeLast(), sup: arg });
+      } else {
+        if (base && base.t === 'sup') { out.pop(); out.push({ t: 'subsup', base: base.base, sub: arg, sup: base.sup }); }
+        else out.push({ t: 'sub', base: takeLast(), sub: arg });
+      }
+      continue;
+    }
+    if (ch === '{') {
+      const e = matchBrace(s, i);
+      const body = texAst(s.slice(i + 1, e < 0 ? s.length : e));
+      i = e < 0 ? s.length : e + 1;
+      out.push({ t: 'grp', body });
+      continue;
+    }
+    if (ch === '}') { i++; continue; }
+    if (ch === '\\') {
+      i++;
+      const nx = s[i];
+      if (nx === '\\' || nx === ',' || nx === ';' || nx === ':' || nx === ' ') { i++; out.push({ t: 'r', s: ' ', up: true }); continue; }
+      if (nx === '!' || nx === '&' || nx === '%' || nx === '#') { i++; continue; }
+      if (nx === '{' || nx === '}') { i++; out.push({ t: 'r', s: nx, up: true }); continue; }
+      let name = '';
+      const st = i;
+      if (/[a-zA-Z]/.test(s[i] || '')) { while (i < s.length && /[a-zA-Z]/.test(s[i])) i++; name = s.slice(st, i); }
+      if (name === 'frac' || name === 'dfrac' || name === 'tfrac') {
+        out.push({ t: 'frac', num: group(), den: group() });
+        continue;
+      }
+      if (name === 'sqrt') {
+        while (s[i] === ' ') i++;
+        let deg = null;
+        if (s[i] === '[') {
+          const k = s.indexOf(']', i);
+          deg = texAst(s.slice(i + 1, k < 0 ? s.length : k));
+          i = k < 0 ? s.length : k + 1;
+        }
+        out.push({ t: 'rad', deg: deg, body: group() });
+        continue;
+      }
+      if (name === 'mathrm' || name === 'text' || name === 'operatorname' || name === 'mathbf' || name === 'mathit') {
+        const body = group().map((x) => (x.t === 'r' ? { t: 'r', s: x.s, up: true } : x));
+        out.push({ t: 'grp', body: body });
+        continue;
+      }
+      if (name === 'left' || name === 'right' || name === 'bigl' || name === 'bigr' || name === 'big' ||
+          name === 'Big' || name === 'Bigl' || name === 'Bigr' || name === 'mid') { continue; }
+      if (name === 'xrightarrow' || name === 'xleftarrow' || name === 'xlongequal') {
+        group();
+        out.push({ t: 'r', s: name === 'xleftarrow' ? '←' : (name === 'xlongequal' ? '=' : '→'), up: true });
+        continue;
+      }
+      if (name === 'bar' || name === 'overline') {
+        out.push({ t: 'bar', body: group() });
+        continue;
+      }
+      if (SYMBOL[name] !== undefined) { out.push({ t: 'r', s: SYMBOL[name], up: true }); continue; }
+      if (FUNCS.indexOf(name) >= 0) { out.push({ t: 'fun', s: name }); continue; }
+      out.push({ t: 'r', s: name, up: true });
+      continue;
+    }
+    if (/[0-9]/.test(ch)) {
+      let d = '';
+      while (i < s.length && /[0-9.]/.test(s[i])) { d += s[i]; i++; }
+      out.push({ t: 'r', s: d, up: true });
+      continue;
+    }
+    i++;
+    out.push({ t: 'r', s: ch === '-' ? '−' : ch, up: !/[a-zA-Z]/.test(ch) });
+  }
+  return out;
+}
+
+const M_FONT = '<w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/>' +
+  '<w:sz w:val="21"/><w:szCs w:val="21"/></w:rPr>';
+
+function mRun(text, up) {
+  if (text == null || text === '') return '';
+  const sty = '';   /* 正体标记会让部分渲染器（LibreOffice）插占位符 ¿，统一不加 */
+  return '<m:r>' + sty + M_FONT + '<m:t xml:space="preserve">' + xmlEsc(text) + '</m:t></m:r>';
+}
+
+function ommlNodes(nodes, opts) {
+  opts = opts || {};
+  const body = nodes.map((n) => ommlNode(n)).join('');
+  return body || mRun(' ', true);
+}
+
+function ommlNode(n) {
+  if (!n) return '';
+  switch (n.t) {
+    case 'r': return mRun(n.s, n.up);
+    case 'fun': return mRun(n.s, true);
+    case 'grp': return ommlNodes(n.body || []);
+    case 'frac':
+      return '<m:f><m:fPr><m:ctrlPr>' + M_FONT + '</m:ctrlPr></m:fPr><m:num>' +
+        ommlNodes(n.num || []) + '</m:num><m:den>' + ommlNodes(n.den || []) + '</m:den></m:f>';
+    case 'rad':
+      return '<m:rad>' + (n.deg
+        ? '<m:radPr/><m:deg>' + ommlNodes(n.deg) + '</m:deg>'
+        : '<m:radPr><m:degHide m:val="1"/><m:ctrlPr>' + M_FONT + '</m:ctrlPr></m:radPr><m:deg/>') +
+        '<m:e>' + ommlNodes(n.body || []) + '</m:e></m:rad>';
+    case 'sup':
+      return '<m:sSup><m:sSupPr><m:ctrlPr>' + M_FONT + '</m:ctrlPr></m:sSupPr><m:e>' +
+        ommlNodes(n.base || []) + '</m:e><m:sup>' + ommlNodes(n.sup || []) + '</m:sup></m:sSup>';
+    case 'sub':
+      return '<m:sSub><m:sSubPr><m:ctrlPr>' + M_FONT + '</m:ctrlPr></m:sSubPr><m:e>' +
+        ommlNodes(n.base || []) + '</m:e><m:sub>' + ommlNodes(n.sub || []) + '</m:sub></m:sSub>';
+    case 'subsup':
+      return '<m:sSubSup><m:sSubSupPr><m:ctrlPr>' + M_FONT + '</m:ctrlPr></m:sSubSupPr><m:e>' +
+        ommlNodes(n.base || []) + '</m:e><m:sub>' + ommlNodes(n.sub || []) + '</m:sub><m:sup>' +
+        ommlNodes(n.sup || []) + '</m:sup></m:sSubSup>';
+    case 'bar':
+      return '<m:bar><m:barPr><m:pos m:val="top"/><m:ctrlPr>' + M_FONT +
+        '</m:ctrlPr></m:barPr><m:e>' + ommlNodes(n.body || []) + '</m:e></m:bar>';
+    default: return '';
+  }
+}
+
+/* 行内公式：$…$ → <m:oMath>；失败就退回 Unicode 上标写法 */
+function ommlInline(src) {
+  try {
+    /* 公式以运算符开头时（$=M/(c+v)$），Word 正常、LibreOffice/WPS 会把首字符 '=' 画成缺字形：
+       统一在前面垫一个空格（公式里不可见），渲染器就不会把 '=' 当成单独一个 italic run 处理 */
+    const lead = /^\s*[=<>+\-×÷]/.test(String(src)) ? ' ' : '';
+    const xml = '<m:oMath>' + ommlNodes(texAst(lead + src)) + '</m:oMath>';
+    return xml;
+  } catch (e) {
+    return null;
+  }
+}
+
+/* 居中公式：$$…$$ → 单独的 oMathPara 段落 */
+function ommlPara(src, spacing) {
+  const inner = ommlInline(src);
+  if (!inner) return null;
+  return '<w:p><w:pPr><w:spacing w:before="' + spacing.before + '" w:after="' + spacing.after +
+    '" w:line="' + spacing.line + '" w:lineRule="auto"/><w:jc w:val="center"/></w:pPr>' +
+    '<m:oMathPara><m:oMathParaPr><m:jc m:val="center"/></m:oMathParaPr>' + inner + '</m:oMathPara></w:p>';
+}
+
 /* ---------------- 迷你 OOXML 写入 ---------------- */
 const xmlEsc = (s) => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -171,6 +512,9 @@ function rPr(o) {
   if (o.size) p.push('<w:sz w:val="' + Math.round(o.size * 2) + '"/><w:szCs w:val="' + Math.round(o.size * 2) + '"/>');
   if (o.underline) p.push('<w:u w:val="single"/>');
   if (o.shade) p.push('<w:shd w:val="clear" w:color="auto" w:fill="' + o.shade + '"/>');
+  // 真上下标：K_sp、x^{2}、^{n+} 不用再退化成 Unicode 小字
+  if (o.sup) p.push('<w:vertAlign w:val="superscript"/>');
+  else if (o.sub) p.push('<w:vertAlign w:val="subscript"/>');
   return '<w:rPr>' + p.join('') + '</w:rPr>';
 }
 
@@ -256,7 +600,14 @@ function inlineRuns(text, base) {
     else if (tok.startsWith('==')) push(tok.slice(2, -2), { bold: true, color: 'C00000' });
     else if (tok.startsWith('~~')) push(tok.slice(2, -2), { bold: true, color: 'B25A00' });
     else if (tok.startsWith('`')) push(tok.slice(1, -1), { font: 'Consolas', size: (base.size || 10.5) - 1, color: '444444' });
-    else push(latexToText(tok.slice(1, -1)), { italic: true, font: 'Cambria Math', color: '1F57C3' });
+    else {
+      /* 行内公式走 Word 原生公式（真分式/上下标），认不出再用 Unicode 写法；
+         \lim_{...} 在部分渲染器里会出占位符，改写文本 lim(...) 更稳 */
+      const inner = tok.slice(1, -1);
+      const om = /\\lim\b/.test(inner) ? null : ommlInline(inner);
+      if (om) runs.push(om);
+      else runs.push.apply(runs, latexRuns(inner, { font: 'Cambria Math', color: '1F57C3' }));
+    }
     last = m.index + tok.length;
   }
   push(src.slice(last));
@@ -327,7 +678,9 @@ function mdToBlocks(md, opts) {
       } else {
         i++;                                          // 单行 $$…$$ 也要前进，否则原地打转
       }
-      out.push(para([run(latexToText(body), { font: 'Cambria Math', size: 12, color: '1F57C3' })],
+      const omBlk = ommlPara(body, { before: 60, after: 60, line: 280 });
+      if (omBlk) out.push(omBlk);
+      else out.push(para(latexRuns(body, { font: 'Cambria Math', size: 12, color: '1F57C3' }),
         { align: 'center', spacing: { before: 60, after: 60, line: 280 } }));
       continue;
     }
@@ -379,7 +732,12 @@ function mdToBlocks(md, opts) {
       continue;
     }
 
-    out.push(para(markedRuns(line), { firstLine: opts.firstLine === false ? 0 : 420, spacing: { before: 30, after: 30, line: 320 } }));
+    /* 行内公式里有分式/根式/积分时把行距放大，否则上下两行会叠在一起 */
+    const tall = /\\(?:[dt]?frac|sqrt|int|oint|sum|lim)\b/.test(line);
+    out.push(para(markedRuns(line), {
+      firstLine: opts.firstLine === false ? 0 : 420,
+      spacing: { before: 30, after: 30, line: tall ? 340 : 320 }
+    }));
     i++;
   }
   return out;
@@ -415,7 +773,8 @@ function buildDocx(blocks, meta) {
 
   const document = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ' +
-    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ' +
+    'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">' +
     '<w:body>' + blocks.join('') + sectPr + '</w:body></w:document>';
 
   const ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +

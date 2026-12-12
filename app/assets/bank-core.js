@@ -348,6 +348,63 @@
     return { counts: out, total: total, over: over };
   }
 
+  /* 同一道题被导入两遍很常见：按「去掉标点与空白后的题干」去重，只留第一条 */
+  function stemKey(q) {
+    return disp(String((q && q.stem) || ''))
+      .replace(/[\s，。、；：？！“”‘’（）()【】\[\]·.,;:?!"'`~—\-]/g, '')
+      .toLowerCase();
+  }
+  function dedupeByStem(list) {
+    const seen = new Set();
+    const out = [];
+    (list || []).forEach((q) => {
+      const k = stemKey(q);
+      if (!k || seen.has(k)) return;
+      seen.add(k);
+      out.push(q);
+    });
+    return out;
+  }
+
+  /* 名额按各组的题量等比例分（最大余额法），一组分到的绝不超过它自己的题量 */
+  function allocate(total, groups) {
+    const n = Math.max(0, Math.floor(total));
+    const sum = groups.reduce((a, g) => a + g.items.length, 0);
+    if (!sum || !n) return groups.map(() => 0);
+    const raw = groups.map((g) => n * g.items.length / sum);
+    const out = raw.map((v, i) => Math.min(groups[i].items.length, Math.floor(v)));
+    let left = Math.min(sum, n) - out.reduce((a, b) => a + b, 0);
+    const order = raw.map((v, i) => [v - Math.floor(v), i]).sort((x, y) => y[0] - x[0]);
+    for (let i = 0; left > 0 && i < order.length * 3; i++) {
+      const gi = order[i % order.length][1];
+      if (out[gi] < groups[gi].items.length) { out[gi]++; left--; }
+    }
+    return out;
+  }
+
+  /* 某一类题里，按章节分摊名额（章节之间均匀，章节内部随机） */
+  function pickWithinType(of, n, rnd, seq) {
+    if (!n) return [];
+    if (seq) return of.slice(0, n);
+    const by = new Map();
+    of.forEach((q) => {
+      const k = q.chapter || '';
+      if (!by.has(k)) by.set(k, []);
+      by.get(k).push(q);
+    });
+    const groups = Array.from(by.keys()).sort().map((k) => ({ key: k, items: by.get(k) }));
+    const quota = allocate(n, groups);
+    const out = [];
+    groups.forEach((g, i) => {
+      if (quota[i]) out.push.apply(out, shuffle(g.items, rnd).slice(0, quota[i]));
+    });
+    if (out.length < n) {
+      const used = new Set(out.map((q) => q.id));
+      out.push.apply(out, shuffle(of.filter((q) => !used.has(q.id)), rnd).slice(0, n - out.length));
+    }
+    return out;
+  }
+
   function pickQuestions(questions, spec) {
     const s = spec || {};
     let pool = Array.isArray(s.questions) ? s.questions : (questions || []);
@@ -356,6 +413,7 @@
       pool = pool.filter((q) => set.has(q.id));
     }
     pool = filterQuestions(pool, s);
+    if (s.dedupe !== false) pool = dedupeByStem(pool);
     const rnd = s.rnd || rndOf(s.seed);
     const counts = clampCounts(s.counts || {}, pool).counts;
     const hasCount = TYPE_ORDER.some((k) => Number(counts[k]) > 0);
@@ -367,8 +425,7 @@
       const n = counts[k];
       if (!n) return;
       const of = pool.filter((q) => q.type === k);
-      const picked = s.order === 'seq' ? of.slice(0, n) : shuffle(of, rnd).slice(0, n);
-      out.push.apply(out, picked);
+      out.push.apply(out, pickWithinType(of, n, rnd, s.order === 'seq'));
     });
     return s.order === 'seq' ? out : shuffle(out, rnd);
   }
@@ -1068,6 +1125,7 @@
     str, norm, normLoose, toNumber, judgeValue, splitKeys, keysToLetters,
     answerOf, maxScore, partialOf, grade,
     shuffle, pickQuestions, filterQuestions, clampCounts, hashSeed, rndOf, randomSeed, buildIndex,
+    stemKey, dedupeByStem, allocate,
     uid, normalizeQuestion, normalizeBank, countTypes, diffCounts, mergeBank,
     summarize, fmtDuration,
     parseText, parseJSONLoose, bankFromJSON, toPlain,
