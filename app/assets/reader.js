@@ -62,7 +62,13 @@
       st.idx = list; st.loading = false;
       return list;
     }).catch(function (e) {
-      st.err = e.message || String(e); st.loading = false; st.idx = [];
+      /* 双击打开（file://）时浏览器一律拒绝 fetch 本地文件，这不是讲义坏了：
+         说清楚该走哪条路，别把 Failed to fetch 直接丢给用户 */
+      var raw = e.message || String(e);
+      st.err = (location.protocol === 'file:')
+        ? '双击打开时浏览器不允许读取内置讲义（file:// 限制）。用在线版 <https://XxxGBRCxxX.github.io/tiku/>，或在本目录跑 python -m http.server 8000 后访问 http://localhost:8000/app/'
+        : raw;
+      st.loading = false; st.idx = [];
       return [];
     });
   }
@@ -124,7 +130,7 @@
       '<span class="hint" id="rdImportHint"></span></div>';
 
     html += '<section class="builtin"><div class="builtin-head"><h2>内置讲义</h2>' +
-      '<span class="hint">五科期末复习资料，与题库同源</span></div><div class="builtin-list">' +
+      '<span class="hint">六科期末复习资料，与题库同源</span></div><div class="builtin-list">' +
       (idx.length ? idx.map(function (d) {
         return '<div class="builtin-item rd-mine">' +
           '<button class="rd-open" data-rd="open" data-id="' + esc(d.id) + '">' +

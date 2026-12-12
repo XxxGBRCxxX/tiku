@@ -43,5 +43,14 @@
     "sections": 49,
     "chars": 13163,
     "file": "ai.json"
+  },
+  {
+    "id": "marxpe",
+    "name": "马克思主义政治经济学概论（第二版）期末复习讲义",
+    "subject": "政治经济学",
+    "chapters": 14,
+    "sections": 54,
+    "chars": 24474,
+    "file": "marxpe.json"
   }
 ]

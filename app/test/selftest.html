@@ -32,6 +32,7 @@
 <script src="../assets/zip.js"></script>
 <script src="../assets/docx.js"></script>
 <script src="../assets/bank-core.js"></script>
+<script src="../assets/builtin/builtin.js"></script>
 <script src="../assets/app.js"></script>
 <script src="../assets/practice.js"></script>
 <script src="../assets/reader.js"></script>
@@ -280,6 +281,23 @@
         eq('标注偏移是数字', [typeof back[0].s, typeof back[0].e], ['number', 'number']);
         ok('标注类型在白名单里', ['key', 'ext', 'prf', 'fml'].indexOf(back[1].k) >= 0);
         localStorage.removeItem(K);
+      })();
+
+      /* 12. 六科内置题库 / 讲义都在，题量与章节对得上（新增政治经济学） */
+      (function () {
+        var all = window.TIKU_BUILTIN || {};
+        eq('内置六科', Object.keys(all).length, 6);
+        ok('政治经济学在册', !!all.marxpe && all.marxpe.questions.length === 180, all.marxpe && all.marxpe.questions.length);
+        var chs = {}, tg = {};
+        (all.marxpe || { questions: [] }).questions.forEach(function (q) {
+          if (q.chapter) chs[q.chapter] = 1;
+          (q.tags || []).forEach(function (t) { tg[t] = 1; });
+        });
+        eq('政治经济学 12 章', Object.keys(chs).length, 12);
+        ok('政治经济学知识点够多', Object.keys(tg).length >= 30, Object.keys(tg).length);
+        var total = 0;
+        Object.keys(all).forEach(function (k) { total += all[k].questions.length; });
+        eq('内置题量合计 1171', total, 1171);
       })();
 
       document.getElementById('out').textContent =

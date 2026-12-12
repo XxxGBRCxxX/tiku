@@ -570,7 +570,9 @@ sub { vertical-align: sub; }
 .rd-head h2 { font-size: 18px; margin: 0; }
 .rd-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 16px; }
 .rd-mine { display: flex; align-items: stretch; gap: 8px; }
-.rd-mine .rd-open { flex: 1; text-align: left; background: none; border: 0; color: inherit; font: inherit; padding: 0; cursor: pointer; }
+.rd-mine .rd-open { flex: 1; display: flex; flex-direction: column; gap: 3px; align-items: flex-start; text-align: left; background: none; border: 0; color: inherit; font: inherit; padding: 0; cursor: pointer; }
+.rd-mine .rd-open b { font-size: 14px; line-height: 1.35; }
+.rd-mine .rd-open span, .rd-mine .rd-open i { display: block; }
 .rd-mine-acts { display: flex; gap: 6px; align-items: center; }
 
 .reader { display: flex; flex-direction: column; gap: 10px; }
