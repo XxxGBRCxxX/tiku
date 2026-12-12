@@ -269,6 +269,7 @@
       '<div class="bank-meta">错题 ' + wrongN + ' · 收藏 ' + favN + ' · ' + dateText(b.updatedAt) + '</div>' +
       '<div class="bank-acts">' +
       '<button class="btn pri" data-act="practice" data-bank="' + esc(b.id) + '">开始练习</button>' +
+      (wrongN ? '<button class="btn warn" data-act="wrongQuick" data-bank="' + esc(b.id) + '">错题速刷 ' + wrongN + '</button>' : '') +
       '<button class="btn" data-act="recite" data-bank="' + esc(b.id) + '">背题</button>' +
       '<button class="btn" data-act="exam" data-bank="' + esc(b.id) + '">模拟考</button>' +
       '</div>' +
@@ -366,6 +367,14 @@
         '<div class="card">' +
         '<div class="row between"><div><b>' + esc(b.name) + '</b> <span class="chip muted">' + qs.length + ' 题</span></div>' +
         '<button class="btn pri sm" data-act="poolPractice" data-kind="' + kind + '" data-bank="' + esc(b.id) + '">练这些</button></div>' +
+        (function () {
+          var pool = C.tagPool(qs);
+          if (!pool.list.length) return '<p class="hint">这些题还没标知识点；想按知识点刷，可以先用「编辑题库」补标签。</p>';
+          return '<p class="hint">按知识点刷：</p><div class="chips tgp">' + pool.list.slice(0, 12).map(function (x) {
+            return '<button class="chip-pick" data-act="poolTag" data-kind="' + kind + '" data-bank="' + esc(b.id) +
+              '" data-tag="' + esc(x.tag) + '">' + esc(x.tag) + '<i>' + x.n + '</i></button>';
+          }).join('') + (pool.untagged ? '<span class="chip muted">未标 ' + pool.untagged + ' 题</span>' : '') + '</div>';
+        })() +
         '<ul class="qbrief">' + qs.map(function (q) {
           return '<li><span class="chip t-' + q.type + '">' + C.TYPES[q.type].short + '</span>' +
             '<span class="t">' + C.mixHtml(C.stripTex(q.stem).slice(0, 48)) + '</span>' +
@@ -742,6 +751,7 @@
           '<button class="btn block" data-act="exportDocx" data-bank="' + esc(bk.id) + '">导出 Word（.docx）</button>' +
           '<button class="btn block" data-act="exportTxt" data-bank="' + esc(bk.id) + '">导出可粘贴文本</button>' +
           '<button class="btn block" data-act="dupBank" data-bank="' + esc(bk.id) + '">复制一份</button>' +
+          '<button class="btn block" data-act="bankCheck" data-bank="' + esc(bk.id) + '">题库体检（查缺答案 / 选项对不上）</button>' +
           '<button class="btn block danger" data-act="delBank" data-bank="' + esc(bk.id) + '">删除题库</button>' +
           '</div>');
         break;
@@ -777,6 +787,18 @@
       case 'exportBank': {
         var b2 = bankById(bankId);
         if (b2) { exportBankJSON(b2); closeModal(); toast('已导出 JSON'); }
+        break;
+      }
+      case 'bankCheck': {
+        var bck = bankById(bankId);
+        if (!bck) break;
+        var r = C.validateBank(bck);
+        var line = function (x) { return '<li>' + C.mixHtml(String(x)) + '</li>'; };
+        modal('题库体检 · ' + bck.name,
+          '<p class="hint">共 ' + r.stats.total + ' 题 · 打了知识点的 ' + r.stats.tagged + ' 题 · 章节 ' + r.stats.chapters + ' 个</p>' +
+          (r.ok ? '<p><b>没有发现会算错分的问题。</b></p>' : '<p><b>有 ' + r.errors.length + ' 处必须先改（不改会算错或导不出去）：</b></p><ul class="qbrief">' + r.errors.slice(0, 40).map(line).join('') + '</ul>' +
+            (r.errors.length > 40 ? '<p class="hint">还有 ' + (r.errors.length - 40) + ' 条没列出来，改完再体检一次。</p>' : '')) +
+          (r.warnings.length ? '<p><b>提醒 ' + r.warnings.length + ' 处（不影响算分，但建议顺手改）：</b></p><ul class="qbrief">' + r.warnings.slice(0, 20).map(line).join('') + '</ul>' : ''));
         break;
       }
       case 'exportDocx': {
@@ -821,6 +843,26 @@
         var store = kind === 'wrong' ? state.wrong : state.fav;
         var ids = Object.keys(store[bankId] || {});
         TK.startSession({ bankId: bankId, ids: ids, mode: 'practice', feedback: 'per', limitMin: 0 });
+        break;
+      }
+      case 'wrongQuick': {
+        var idsW = Object.keys(state.wrong[bankId] || {});
+        if (!idsW.length) { toast('这个题库还没有错题'); break; }
+        TK.startSession({ bankId: bankId, ids: idsW, mode: 'practice', feedback: 'per', limitMin: 0 });
+        break;
+      }
+      case 'poolTag': {
+        var poolKind = t.getAttribute('data-kind');
+        var tag = t.getAttribute('data-tag');
+        var poolStore = poolKind === 'wrong' ? state.wrong : state.fav;
+        var bq = bankById(bankId);
+        if (!bq) break;
+        var only = Object.keys(poolStore[bankId] || {});
+        var picked = bq.questions.filter(function (q) {
+          return only.indexOf(q.id) >= 0 && Array.isArray(q.tags) && q.tags.indexOf(tag) >= 0;
+        }).map(function (q) { return q.id; });
+        if (!picked.length) { toast('这个知识点下没有题了'); break; }
+        TK.startSession({ bankId: bankId, ids: picked, mode: 'practice', feedback: 'per', limitMin: 0 });
         break;
       }
       case 'poolDrop': {

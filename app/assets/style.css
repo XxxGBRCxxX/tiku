@@ -118,6 +118,9 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .btn[disabled] { opacity: .45; pointer-events: none; }
 .btn.pri { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
 .btn.pri:hover { background: var(--brand-2); border-color: var(--brand-2); }
+.btn.warn { background: #fff7e6; border-color: #ffd591; color: #ad6800; font-weight: 600; }
+.btn.warn:hover { background: #ffe7ba; border-color: #ffc069; color: #ad4e00; }
+html[data-theme="dark"] .btn.warn { background: rgba(250,173,20,.14); border-color: rgba(250,173,20,.45); color: #ffd591; }
 .btn.ghost { background: transparent; border-color: transparent; color: var(--fg-2); }
 .btn.ghost:hover { background: var(--bg-3); color: var(--fg); }
 .btn.sm { min-height: 32px; padding: 4px 10px; font-size: 13px; }

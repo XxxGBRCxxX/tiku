@@ -969,8 +969,102 @@
     return s.replace(/\s+/g, ' ').trim();
   }
 
+  /* ---------------- 导入体检：只报问题、不偷偷改题 ---------------- */
+
+  function validateBank(bank) {
+    const errors = [];
+    const warnings = [];
+    const b = bank || {};
+    const qs = Array.isArray(b.questions) ? b.questions : [];
+    if (!qs.length) errors.push('题库里一道题都没有');
+    const seen = new Set();
+    qs.forEach((q, i) => {
+      const at = '第 ' + (i + 1) + ' 题';
+      const stem = q && typeof q.stem === 'string' ? q.stem.trim() : '';
+      if (!stem) errors.push(at + '：题干是空的');
+      const type = q && q.type;
+      /* id 去重放在题型判定之前：题型写错的那道题也要参与查重，否则后面的同 id 题会被漏掉 */
+      if (q && q.id) {
+        if (seen.has(q.id)) warnings.push(at + '：题目 id 与前面的题重复');
+        seen.add(q.id);
+      }
+      if (!TYPES[type]) {
+        errors.push(at + '：题型「' + (type == null ? '空' : type) + '」不认识（只认 单选/多选/判断/填空）');
+        return;
+      }
+      const opts = Array.isArray(q.options) ? q.options : [];
+      if (type === TYPES.single.key || type === TYPES.multiple.key) {
+        if (opts.length < 2) errors.push(at + '：选择题至少要有 2 个选项');
+        const keys = opts.map((o) => String(o && o.key || '').toUpperCase()).filter(Boolean);
+        if (keys.length !== opts.length) warnings.push(at + '：有选项没有编号（A/B/C…）');
+        if (new Set(keys).size !== keys.length) warnings.push(at + '：选项编号有重复');
+      }
+      /* 判断题先看答案认不认得出来 —— 泛泛报「没有答案」会让人以为漏填，实际是写成了「大概吧」 */
+      if (type === TYPES.judge.key && !judgeValue(q.answer)) {
+        errors.push(at + '：判断题的答案认不出来（写 对/错、正确/错误、√/× 都行）');
+        return;
+      }
+      const ans = answerOf(q);
+      if (!ans.length) { errors.push(at + '：没有答案'); return; }
+      if (type === TYPES.single.key && ans.length > 1) {
+        errors.push(at + '：单选题给了 ' + ans.length + ' 个答案');
+      }
+      if (type === TYPES.multiple.key && ans.length < 2) {
+        warnings.push(at + '：多选题只给了 1 个答案');
+      }
+      if (type === TYPES.single.key || type === TYPES.multiple.key) {
+        const keys = opts.map((o) => String(o && o.key || '').toUpperCase()).filter(Boolean);
+        ans.forEach((k) => {
+          if (keys.length && keys.indexOf(k) < 0) errors.push(at + '：答案「' + k + '」不在选项里');
+        });
+      }
+      if (type === TYPES.judge.key && judgeValue(q.answer) == null) {
+        errors.push(at + '：判断题的答案认不出来（写 对/错、正确/错误、√/× 都行）');
+      }
+      if (type === TYPES.blank.key && ans.join('').trim() === '') {
+        errors.push(at + '：填空题的答案只有空白');
+      }
+      if (q.score !== undefined && q.score !== null && q.score !== '') {
+        const sc = Number(q.score);
+        if (!isFinite(sc) || sc <= 0) warnings.push(at + '：分值「' + q.score + '」不是正数，结算时按 1 分算');
+      }
+    });
+    return {
+      ok: errors.length === 0,
+      errors, warnings,
+      stats: {
+        total: qs.length,
+        types: countTypes(qs),
+        diffs: diffCounts(qs),
+        tagged: qs.filter((q) => q && Array.isArray(q.tags) && q.tags.length).length,
+        chapters: new Set(qs.map((q) => q && q.chapter).filter(Boolean)).size
+      }
+    };
+  }
+
+  /* 把一组题按知识点归堆（没打标的单独计数），给「错题本 → 按知识点刷」用 */
+  function tagPool(questions, ids) {
+    const want = Array.isArray(ids) && ids.length ? new Set(ids) : null;
+    const map = new Map();
+    let untagged = 0;
+    (questions || []).forEach((q) => {
+      if (!q || (want && !want.has(q.id))) return;
+      const tags = Array.isArray(q.tags) ? q.tags.filter(Boolean) : [];
+      if (!tags.length) { untagged++; return; }
+      tags.forEach((t) => {
+        const cur = map.get(t) || { tag: t, n: 0, ids: [] };
+        cur.n++;
+        if (q.id) cur.ids.push(q.id);
+        map.set(t, cur);
+      });
+    });
+    const list = Array.from(map.values()).sort((a, b) => (b.n - a.n) || String(a.tag).localeCompare(String(b.tag)));
+    return { list, untagged };
+  }
+
   return {
     SCHEMA, TYPES, TYPE_ORDER, DIFFS, DIFF_KEYS, toDiff, diffLabel,
+    validateBank, tagPool,
     str, norm, normLoose, toNumber, judgeValue, splitKeys, keysToLetters,
     answerOf, maxScore, partialOf, grade,
     shuffle, pickQuestions, filterQuestions, clampCounts, hashSeed, rndOf, randomSeed, buildIndex,
