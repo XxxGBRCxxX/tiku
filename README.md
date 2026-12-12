@@ -82,18 +82,25 @@ tools/md2doc.py           docs/review/*.md → app/data/docs/*.json（阅读器�
 ## 复习资料
 
 五科复习资料（数学 / 化学 / 英语 / 思政 / 人工智能）在 `docs/review/`，每科一份 Markdown + 一份排好版的
-Word；重点用【重点】、易错用【易错】、易混用【易混】标出，化学与数学每章带例题。索引见
+Word；重点用【重点】、易错用【易错】、易混用【易混】标出。数学每章 6 道、化学每章 4 道常考例题
+（极限、导数应用、积分、微分方程；热力学、误差、酸碱、沉淀、配位、氧化还原、重量法、分光光度），
+共 84 道，都是带完整解题步骤的「例题 + 解 + 答案」。索引见
 [docs/复习资料索引.md](docs/复习资料索引.md)。
 
 同一份讲义也进了应用：底部「阅读」页里按章、按知识点翻页看，离线可用。改了 `docs/review/*.md` 之后跑一次
 
 ```
-python tools/md2doc.py      # 重新生成 app/data/docs/*.json
+python tools/md2doc.py       # 重新生成 app/data/docs/*.json
+node tools/tiku-cli.js all   # 重出 5 份讲义 docx + 5 份题库 docx
 ```
+
+讲义里的公式在 Word 里是**原生公式对象**（OMML）：分式真上下分层、根号带上划线、上下标是真上下标，
+在 Word / WPS 里可以直接点开编辑；`tools/tiku-cli.js` 里的 `texAst`/`ommlNode` 负责把 `$…$` 转成 `<m:oMath>`，
+认不出的命令会退回文本写法，不会把一段公式写坏。
 
 ## 自检
 
-浏览器打开 `app/test/selftest.html`，全绿为过（当前 78 项：解析、判分、抽题、题量上限、统计、LaTeX 渲染、docx 往返）。自检页开头会先 `localStorage.clear()`，用着应用的时候跑也不会被已有记录干扰。
+浏览器打开 `app/test/selftest.html`，全绿为过（当前 90 项：解析、判分、抽题、题量上限、难度与分值、章节/知识点筛选、种子复现、统计、LaTeX 渲染、docx 往返）。自检页开头会先 `localStorage.clear()`，用着应用的时候跑也不会被已有记录干扰。
 命令行侧：
 
 ```

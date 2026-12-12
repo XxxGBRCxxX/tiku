@@ -20,6 +20,9 @@
     if (opts.italic) rPr.push('<w:i/>');
     if (opts.size) rPr.push('<w:sz w:val="' + opts.size + '"/><w:szCs w:val="' + opts.size + '"/>');
     if (opts.color) rPr.push('<w:color w:val="' + opts.color + '"/>');
+    // 上下标：化学的 K_sp、x^2 用真上下标，比转成 Unicode 小字更清楚
+    if (opts.sup) rPr.push('<w:vertAlign w:val="superscript"/>');
+    else if (opts.sub) rPr.push('<w:vertAlign w:val="subscript"/>');
     // 等宽字体：LaTeX 源码用，避免 $ 和反斜杠被当成普通正文
     if (opts.font) {
       rPr.push('<w:rFonts w:ascii="' + opts.font + '" w:hAnsi="' + opts.font +

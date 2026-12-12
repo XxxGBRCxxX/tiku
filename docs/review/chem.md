@@ -80,6 +80,22 @@ $$\Delta U=Q+W$$
 
 【易错】$\Delta S$ 常以 J 给出、$\Delta H$ 以 kJ 给出，代入 $\Delta G=\Delta H-T\Delta S$ 前必须把 $\Delta S$ 乘 $10^{-3}$。漏掉这一步，答案会差一千倍，是本章最高频的失分点。
 
+### 例题 1-3 由标准生成焓计算反应焓变并换算热力学能变（期末常见题型）
+
+【例题】$25\ ^\circ C$ 时 $\mathrm{CH_4(g)+2O_2(g)=CO_2(g)+2H_2O(l)}$。已知 $\Delta_f H_m^\theta(\mathrm{CH_4,g})=-74.8$、$\Delta_f H_m^\theta(\mathrm{CO_2,g})=-393.5$、$\Delta_f H_m^\theta(\mathrm{H_2O,l})=-285.8\ \mathrm{kJ\cdot mol^{-1}}$。求该反应的 $\Delta_r H_m^\theta$ 与 $\Delta_r U_m^\theta$（$R=8.314\ \mathrm{J\cdot mol^{-1}\cdot K^{-1}}$，$T=298.15\ \mathrm{K}$）。
+
+【解】先由生成焓求和：$\Delta_r H_m^\theta=\sum\nu_B\Delta_f H_m^\theta(\mathrm{B})=-393.5+2\times(-285.8)-(-74.8)=-890.3\ \mathrm{kJ\cdot mol^{-1}}$。再数气态物质的计量数之差：$\Delta n(g)=1-3=-2$（$\mathrm{H_2O}$ 为液态，不计入），故 $\Delta n(g)RT=(-2)\times8.314\times298.15\times10^{-3}=-4.957\ \mathrm{kJ\cdot mol^{-1}}$。最后由 $\Delta_r H_m^\theta=\Delta_r U_m^\theta+\Delta n(g)RT$ 得 $\Delta_r U_m^\theta=-890.3-(-4.96)=-885.3\ \mathrm{kJ\cdot mol^{-1}}$。
+
+【易错】$\Delta n(g)$ 只数气态物质，把 $\mathrm{H_2O(l)}$ 算进去会得 $\Delta n=-1$、$\Delta U$ 差 2.5 kJ；另外换算式的移项方向是 $\Delta_r U_m^\theta=\Delta_r H_m^\theta-\Delta n(g)RT$，写反会得 $-895.3\ \mathrm{kJ\cdot mol^{-1}}$。
+
+### 例题 1-4 用盖斯定律求未知反应焓（期末常见题型）
+
+【例题】已知 $25\ ^\circ C$ 时：①$\mathrm{C(s)+O_2(g)=CO_2(g)}$，$\Delta_r H_{m,1}^\theta=-393.5\ \mathrm{kJ\cdot mol^{-1}}$；②$\mathrm{CO(g)}+\frac{1}{2}\mathrm{O_2(g)=CO_2(g)}$，$\Delta_r H_{m,2}^\theta=-283.0\ \mathrm{kJ\cdot mol^{-1}}$。求③$\mathrm{C(s)}+\frac{1}{2}\mathrm{O_2(g)=CO(g)}$ 的 $\Delta_r H_{m,3}^\theta$，并求 $12.0\ \mathrm{g}$ 碳按反应③燃烧时放出的热量（$M(\mathrm{C})=12.01\ \mathrm{g\cdot mol^{-1}}$）。
+
+【解】反应③＝①－②（$\mathrm{CO_2}$ 消去、$\mathrm{O_2}$ 相减得 $\frac{1}{2}\mathrm{O_2}$），故 $\Delta_r H_{m,3}^\theta=-393.5-(-283.0)=-110.5\ \mathrm{kJ\cdot mol^{-1}}$。$n(\mathrm{C})=\frac{12.0}{12.01}=0.999\ \mathrm{mol}$，$Q_p=0.999\times(-110.5)=-110\ \mathrm{kJ}$，即放热约 $110\ \mathrm{kJ}$。
+
+【易错】盖斯定律只允许"方程式怎么加减、焓变就怎么加减"：③＝①＋② 是错的，那样得 $-676.5\ \mathrm{kJ\cdot mol^{-1}}$。方程式相减时物质要真的能消去，写之前先把三个方程式对齐（$\mathrm{CO_2}$ 与 $\mathrm{O_2}$ 的位置）。
+
 ## 第二章 化学反应速率与化学平衡
 
 【重点】速率定义式中的"除以计量数"、$K^\theta$ 的计算与多重平衡规则、勒夏特列判断，三处都必考。
@@ -138,6 +154,22 @@ $$K^\theta=\frac{(p_Y/p^\theta)^y(p_Z/p^\theta)^z}{(p_A/p^\theta)^a(p_B/p^\theta
 【解】$\ln\frac{k_2}{k_1}=\frac{100000}{8.314}\left(\frac{1}{298}-\frac{1}{308}\right)=12028\times1.089\times10^{-4}=1.31$，故 $k_2/k_1=\mathrm{e}^{1.31}=3.7$，即升温 10 K 速率约增至 3.7 倍。
 
 【易错】$K^\theta$ 与 $k$ 都随温度变化，但只有 $k$ 受催化剂影响；另外写 $K^\theta$ 时每个浓度（分压）都必须除以标准态 $c^\theta$（$p^\theta$），否则量纲不成立、数值也可能错。
+
+### 例题 2-3 由初始速率数据确定反应级数与速率常数（期末常见题型）
+
+【例题】$25\ ^\circ C$ 时反应 $\mathrm{A+B\to C}$ 测得三组初始速率：$c(\mathrm{A})_0=c(\mathrm{B})_0=0.10\ \mathrm{mol\cdot L^{-1}}$ 时 $v_0=1.2\times10^{-3}\ \mathrm{mol\cdot L^{-1}\cdot s^{-1}}$；$c(\mathrm{A})_0=0.20$、$c(\mathrm{B})_0=0.10\ \mathrm{mol\cdot L^{-1}}$ 时 $v_0=2.4\times10^{-3}\ \mathrm{mol\cdot L^{-1}\cdot s^{-1}}$；$c(\mathrm{A})_0=0.10$、$c(\mathrm{B})_0=0.20\ \mathrm{mol\cdot L^{-1}}$ 时 $v_0=4.8\times10^{-3}\ \mathrm{mol\cdot L^{-1}\cdot s^{-1}}$。求反应级数与速率常数。
+
+【解】设 $v=k[\mathrm{A}]^m[\mathrm{B}]^n$。第二组与第一组相比 A 加倍、B 不变而 $v$ 加倍：$2^m=2$，$m=1$；第三组与第一组相比 B 加倍、A 不变而 $v$ 变 4 倍：$2^n=4$，$n=2$。总级数 $m+n=3$，速率方程 $v=k[\mathrm{A}][\mathrm{B}]^2$。代第一组数据：$k=\frac{1.2\times10^{-3}}{0.10\times(0.10)^2}=1.2\ \mathrm{L^2\cdot mol^{-2}\cdot s^{-1}}$。
+
+【易错】求级数必须"一次只变一个浓度"两两相比；直接用某一组数据代 $v=kc^2$ 反算 $k$ 等于先假定级数，$k$ 的单位也会跟着错。
+
+### 例题 2-4 $K_c$ 与 $K_p$ 的换算及平衡转化率（期末常见题型）
+
+【例题】$500\ \mathrm{K}$ 时 $\mathrm{PCl_5(g)\rightleftharpoons PCl_3(g)+Cl_2(g)}$ 的 $K_c=4.0\times10^{-3}$（浓度以 $\mathrm{mol\cdot L^{-1}}$ 计）。求 $K_p$ 与 $K^\theta$（$p^\theta=100\ \mathrm{kPa}$，$R=8.314\ \mathrm{kPa\cdot L\cdot mol^{-1}\cdot K^{-1}}$）；起始 $c(\mathrm{PCl_5})=0.100\ \mathrm{mol\cdot L^{-1}}$ 时求 $\mathrm{PCl_5}$ 的平衡转化率；已知 $\Delta_r H_m^\theta>0$，说明升温对转化率的影响。
+
+【解】$\Delta n=2-1=1$，$RT=8.314\times500=4.16\times10^{3}\ \mathrm{kPa\cdot L\cdot mol^{-1}}$，故 $K_p=K_c(RT)^{\Delta n}=4.0\times10^{-3}\times4.16\times10^{3}=16.6\ \mathrm{kPa}$，$K^\theta=\frac{K_p}{p^\theta}=0.166$。设转化掉 $x$，平衡时 $[\mathrm{PCl_5}]=0.100-x$、$[\mathrm{PCl_3}]=[\mathrm{Cl_2}]=x$，$\frac{x^2}{0.100-x}=4.0\times10^{-3}$，解得 $x=1.81\times10^{-2}\ \mathrm{mol\cdot L^{-1}}$，$\alpha=\frac{1.81\times10^{-2}}{0.100}=18.1\%$。$\Delta_r H_m^\theta>0$ 为吸热，升温 $K^\theta$ 增大、平衡右移，转化率升高。
+
+【易错】$K_p=K_c(RT)^{\Delta n}$ 中的 $\Delta n$ 是"气态生成物减气态反应物"，且 $R$ 必须换成 $8.314\ \mathrm{kPa\cdot L\cdot mol^{-1}\cdot K^{-1}}$；代成 $\mathrm{J\cdot mol^{-1}\cdot K^{-1}}$ 会使 $K_p$ 差三个数量级。
 
 ## 第三章 物质结构
 
@@ -213,6 +245,22 @@ $$K^\theta=\frac{(p_Y/p^\theta)^y(p_Z/p^\theta)^z}{(p_A/p^\theta)^a(p_B/p^\theta
 
 【易错】$4s$ 能级低于 $3d$，填充时先填 $4s$；但失电子时先失 $4s$ 电子，如 $\mathrm{Fe^{2+}}$ 为 $3d^6$ 而不是 $3d^44s^2$。
 
+### 例题 3-3 由电子排布判断未成对电子数（期末常见题型）
+
+【例题】写出 $_{25}\mathrm{Mn}$ 与 $\mathrm{Fe^{3+}}$（$_{26}\mathrm{Fe}$）的基态电子排布式，指出各自的未成对电子数，并判断两者的磁性。
+
+【解】$_{25}\mathrm{Mn}$ 为 $1s^22s^22p^63s^23p^63d^54s^2$，简写 $[\mathrm{Ar}]3d^54s^2$；$3d$ 的 5 个等价轨道按洪特规则各占 1 个电子且自旋平行，未成对电子 5 个，为顺磁性。Fe 的基态为 $[\mathrm{Ar}]3d^64s^2$，失电子时先失 $4s$ 上的 2 个、再失 $3d$ 上的 1 个，故 $\mathrm{Fe^{3+}}$ 为 $[\mathrm{Ar}]3d^5$，未成对电子同样是 5 个，也是顺磁性。两者未成对电子数相同（都是半满的 $3d^5$），磁矩相同。
+
+【易错】写离子排布不能从原子排布末尾直接删电子：$\mathrm{Fe^{3+}}$ 既不是 $3d^34s^2$ 也不是 $3d^44s^1$，而是 $3d^5$。"先失最外层（$4s$）电子"是本章与第三章判断离子构型的分水岭。
+
+### 例题 3-4 用分子间力与晶体类型解释熔沸点高低（期末常见题型）
+
+【例题】已知沸点：$\mathrm{HF}=19.5$、$\mathrm{HCl}=-85.0$、$\mathrm{HBr}=-67.0$、$\mathrm{HI}=-35.4\ ^\circ C$；熔点：$\mathrm{NaCl}=801$、$\mathrm{SiO_2}=1710$、干冰升华点 $-78.5$、$\mathrm{Cu}=1083\ ^\circ C$。分别解释这两组数据的高低顺序。
+
+【解】卤化氢一组：$\mathrm{HCl}$、$\mathrm{HBr}$、$\mathrm{HI}$ 都是极性分子且无氢键，色散力随分子量（电子数）增大而增大，沸点依次升高 $-85.0<-67.0<-35.4\ ^\circ C$；HF 分子间有 $\mathrm{F-H\cdots F}$ 氢键，氢键键能约 $25\ \mathrm{kJ\cdot mol^{-1}}$，远大于色散力，气化时必须额外破坏氢键，故沸点反常最高。熔点一组：$\mathrm{SiO_2}$ 是原子晶体，共价键贯穿整个晶体，熔点最高；$\mathrm{Cu}$ 是金属晶体，靠金属键结合，熔点次之；NaCl 是离子晶体，靠离子键，熔点较低；干冰是分子晶体，质点间只有范德华力，熔点最低、常压下直接升华，顺序为 $\mathrm{SiO_2>Cu>NaCl>}$ 干冰。
+
+【易错】氢键不是化学键，只影响分子晶体的熔沸点与溶解性，不改变分子构型；HF 沸点高是"氢键"，$\mathrm{HCl\to HI}$ 沸点升高是"色散力"，两条理由分别对应两组物质，不能混着写。
+
 ## 第四章 定量分析化学概述
 
 【重点】误差与偏差的公式、有效数字运算、滴定计算的三段式换算，是分析部分的地基。
@@ -264,6 +312,22 @@ $$K^\theta=\frac{(p_Y/p^\theta)^y(p_Z/p^\theta)^z}{(p_A/p^\theta)^a(p_B/p^\theta
 【解】$\bar x=0.1230$；$E=0.1230-0.1234=-0.0004$；$E_r=-0.0004/0.1234\times100\%=-0.32\%$。偏差为 $0$、$+0.0002$、$-0.0002$，平方和 $8.0\times10^{-8}$，$s=\sqrt{8.0\times10^{-8}/2}=2.0\times10^{-4}$。
 
 【易错】"精密度高"不等于"准确度高"：存在系统误差时，数据很集中（$s$ 小）但整体偏离真值。答题时要分别说误差与偏差，不能混用这两个词。
+
+### 例题 4-3 有效数字运算与误差传递（期末常见题型）
+
+【例题】某组分质量分数按 $w=\frac{m_1-m_2}{m}\times100\%$ 计算，其中 $m_1=0.5012\ \mathrm{g}$、$m_2=0.2401\ \mathrm{g}$（每次称量的绝对误差均为 $\pm0.0001\ \mathrm{g}$），$m=1.0000\ \mathrm{g}$。求 $w$ 的数值、应保留的有效数字位数，并估算结果的相对误差。
+
+【解】加减一步：$m_1-m_2=0.5012-0.2401=0.2611\ \mathrm{g}$，按"结果小数位数与各数中小数位最少者一致"取 4 位小数；绝对误差按传递相加为 $\pm0.0002\ \mathrm{g}$。乘除一步：$\frac{0.2611}{1.0000}=0.2611$，各数中有效数字最少者为 4 位（差值 4 位），故 $w=26.11\%$。相对误差：减法一步 $E_r=\frac{\pm0.0002}{0.2611}\times100\%=\pm0.08\%$，大于称量 $m$ 的 $\pm0.01\%$，故结果取 4 位有效数字、相对误差约 $\pm0.08\%$。
+
+【易错】两个相近数相减会使有效数字位数骤减，这一步决定最终位数；另外必须"先算后修约"，边算边舍会额外丢 1 位。
+
+### 例题 4-4 用 Q 检验舍弃可疑值并求置信区间（期末常见题型）
+
+【例题】同一试样测定 4 次，结果为 0.1021、0.1024、0.1026、0.1030。用 Q 检验判断 0.1030 是否应舍弃（$n=4$ 时 $Q_{0.90}=0.76$）；不舍弃时求平均值、标准偏差与 95% 置信区间（$t_{0.95,3}=3.18$）。
+
+【解】$Q=\frac{0.1030-0.1026}{0.1030-0.1021}=\frac{0.0004}{0.0009}=0.44$（分子为可疑值减最邻近值，取正值），小于 0.76，故 0.1030 应保留。$\bar x=\frac{0.1021+0.1024+0.1026+0.1030}{4}=0.1025$；各偏差为 $-0.0004$、$-0.0001$、$+0.0001$、$+0.0005$，偏差平方和 $4.3\times10^{-7}$，$s=\sqrt{\frac{4.3\times10^{-7}}{4-1}}=3.8\times10^{-4}$。$\mu=\bar x\pm\frac{ts}{\sqrt n}=0.1025\pm\frac{3.18\times3.8\times10^{-4}}{\sqrt 4}=0.1025\pm0.0006$，即 95% 置信区间为 0.1019~0.1031。
+
+【易错】Q 检验的分母是极差（最大值减最小值），分子是可疑值与最邻近值之差，两者不能颠倒；置信区间用有限次测定的 $s$ 而不用 $\sigma$，自由度是 $n-1=3$。
 
 ## 第五章 酸碱平衡与酸碱滴定法
 
@@ -325,6 +389,22 @@ $$K^\theta=\frac{(p_Y/p^\theta)^y(p_Z/p^\theta)^z}{(p_A/p^\theta)^a(p_B/p^\theta
 
 【易错】缓冲公式中 $c_b/c_a$ 的上下不能颠倒（酸在分母）；稀释时 pH 基本不变，但缓冲容量随总浓度下降而减小，这两点常被混为一谈。
 
+### 例题 5-3 多元弱酸溶液主要型体判断（期末常见题型）
+
+【例题】$25\ ^\circ C$ 时 $\mathrm{H_3PO_4}$ 的 $K_{a1}=7.5\times10^{-3}$、$K_{a2}=6.3\times10^{-8}$、$K_{a3}=4.4\times10^{-13}$。用 NaOH 把 $0.10\ \mathrm{mol\cdot L^{-1}}$ $\mathrm{H_3PO_4}$ 溶液调到 pH $=4.70$，判断溶液中的主要型体并求其分布系数。
+
+【解】pH $=4.70$ 时 $[\mathrm{H^+}]=2.0\times10^{-5}\ \mathrm{mol\cdot L^{-1}}$，用相邻型体的浓度比判断：$\frac{[\mathrm{H_3PO_4}]}{[\mathrm{H_2PO_4^-}]}=\frac{[\mathrm{H^+}]}{K_{a1}}=\frac{2.0\times10^{-5}}{7.5\times10^{-3}}=2.7\times10^{-3}$，$\frac{[\mathrm{HPO_4^{2-}}]}{[\mathrm{H_2PO_4^-}]}=\frac{K_{a2}}{[\mathrm{H^+}]}=\frac{6.3\times10^{-8}}{2.0\times10^{-5}}=3.2\times10^{-3}$，$\frac{[\mathrm{PO_4^{3-}}]}{[\mathrm{HPO_4^{2-}}]}=\frac{K_{a3}}{[\mathrm{H^+}]}=2.2\times10^{-8}$ 可忽略。由分布系数 $\delta(\mathrm{H_2PO_4^-})=\frac{1}{1+2.7\times10^{-3}+3.2\times10^{-3}}=99.4\%$，故主要型体为 $\mathrm{H_2PO_4^-}$、占 99.4%，$\mathrm{H_3PO_4}$ 与 $\mathrm{HPO_4^{2-}}$ 各约 0.27% 与 0.32%。
+
+【易错】判断主要型体不能只看 $K_a$ 大小或只看浓度：$pK_{a1}<pH<pK_{a2}$ 时 $\mathrm{H_2PO_4^-}$ 占优；pH 恰在两个 $pK_a$ 的中点附近时相邻两种型体浓度接近，必须算 $\delta$ 才能下结论。
+
+### 例题 5-4 一元弱酸滴定的突跃范围与指示剂选择（期末常见题型）
+
+【例题】用 $0.1000\ \mathrm{mol\cdot L^{-1}}$ NaOH 滴定 $20.00\ \mathrm{mL}$ 同浓度的 HAc（$K_a=1.8\times10^{-5}$，$pK_a=4.74$）。求化学计量点的 pH、按 $\pm0.1\%$ 计的滴定突跃范围并选择指示剂；若误用变色点 pH $=4.0$ 的甲基橙，求终点误差。
+
+【解】计量点时体积 $40.00\ \mathrm{mL}$，$c(\mathrm{Ac^-})=0.0500\ \mathrm{mol\cdot L^{-1}}$，$K_b=\frac{K_w}{K_a}=5.6\times10^{-10}$，$[\mathrm{OH^-}]=\sqrt{5.6\times10^{-10}\times0.0500}=5.3\times10^{-6}\ \mathrm{mol\cdot L^{-1}}$，pOH $=5.28$、pH $=8.72$。99.9% 时剩余 HAc $0.02\ \mathrm{mL}$，$[\mathrm{HAc}]=\frac{0.02\times0.1000}{39.98}=5.0\times10^{-5}$、$[\mathrm{Ac^-}]=0.0500\ \mathrm{mol\cdot L^{-1}}$，pH $=4.74+\lg\frac{0.0500}{5.0\times10^{-5}}=7.74$。100.1% 时过量 NaOH 为 $\frac{0.02\times0.1000}{40.02}=5.0\times10^{-5}\ \mathrm{mol\cdot L^{-1}}$，pOH $=4.30$、pH $=9.70$。故突跃为 7.74~9.70，只能选酚酞（8.2~10.0），甲基橙的 3.1~4.4 完全在突跃之外。pH $=4.0$ 时 $\frac{[\mathrm{Ac^-}]}{[\mathrm{HAc}]}=\frac{K_a}{[\mathrm{H^+}]}=\frac{1.8\times10^{-5}}{1.0\times10^{-4}}=0.18$，滴定分数为 $\frac{0.18}{1+0.18}=15.3\%$，终点误差 $15.3\%-100\%=-84.7\%$，结果严重偏低。
+
+【易错】弱酸滴定的突跃偏在碱性一侧，判据是 $cK_a\ge10^{-8}$；把强酸强碱滴定"甲基橙、酚酞都可以"照搬到 HAc 上，是本章最常见的判错点。
+
 ## 第六章 沉淀溶解平衡与沉淀滴定法
 
 【重点】溶度积与溶解度的换算（不同型别公式不同）、溶度积规则、分步沉淀判断、三种银量法的指示剂与酸度条件。
@@ -373,6 +453,22 @@ $$K^\theta=\frac{(p_Y/p^\theta)^y(p_Z/p^\theta)^z}{(p_A/p^\theta)^a(p_B/p^\theta
 【解】沉淀 $\mathrm{Cl^-}$ 需 $[\mathrm{Ag^+}]=1.8\times10^{-10}/0.010=1.8\times10^{-8}\ \mathrm{mol\cdot L^{-1}}$；沉淀 $\mathrm{I^-}$ 只需 $8.5\times10^{-17}/0.010=8.5\times10^{-15}\ \mathrm{mol\cdot L^{-1}}$，故 AgI 先沉淀。当 $[\mathrm{Ag^+}]=1.8\times10^{-8}$ 时，$[\mathrm{I^-}]=8.5\times10^{-17}/1.8\times10^{-8}=4.7\times10^{-9}\ \mathrm{mol\cdot L^{-1}}$，已远小于 $10^{-5}$，即 $\mathrm{I^-}$ 已沉淀完全。
 
 【易错】比较"谁先沉淀"不能只看 $K_{sp}$ 大小，必须先按各自离子浓度算出所需沉淀剂浓度；离子浓度相差悬殊时，$K_{sp}$ 大的也可能先沉淀。
+
+### 例题 6-3 沉淀转化的平衡常数与转化程度（期末常见题型）
+
+【例题】$25\ ^\circ C$ 时 $K_{sp}(\mathrm{AgCl})=1.8\times10^{-10}$、$K_{sp}(\mathrm{AgI})=8.5\times10^{-17}$。（1）把 AgCl 沉淀放入 $0.010\ \mathrm{mol\cdot L^{-1}}$ KI 溶液中振荡，求转化反应的平衡常数与平衡时 $\mathrm{I^-}$ 的浓度；（2）判断 AgI 沉淀放入 NaCl 溶液中能否转化为 AgCl。
+
+【解】（1）转化反应为 $\mathrm{AgCl(s)+I^-\rightleftharpoons AgI(s)+Cl^-}$，两溶度积式相减得 $K=\frac{K_{sp}(\mathrm{AgCl})}{K_{sp}(\mathrm{AgI})}=\frac{1.8\times10^{-10}}{8.5\times10^{-17}}=2.1\times10^{6}$。设平衡时 $[\mathrm{Cl^-}]=x$，则 $[\mathrm{I^-}]=0.010-x$，$\frac{x}{0.010-x}=2.1\times10^{6}$，解得 $x\approx0.010\ \mathrm{mol\cdot L^{-1}}$、$[\mathrm{I^-}]=4.8\times10^{-9}\ \mathrm{mol\cdot L^{-1}}$，转化率大于 99.99%，AgCl 几乎全部转化。（2）逆向的 $K'=\frac{1}{2.1\times10^{6}}=4.7\times10^{-7}$，远小于 1，反应几乎不发生，AgI 不能转化为 AgCl。
+
+【易错】沉淀转化的 $K$ 是"新沉淀的 $K_{sp}$ 在分母、原沉淀的 $K_{sp}$ 在分子"，写反会把 $2.1\times10^{6}$ 算成 $4.7\times10^{-7}$，结论正好相反。
+
+### 例题 6-4 佛尔哈德法返滴定测定氯（期末常见题型）
+
+【例题】称取 NaCl 试样 $0.1500\ \mathrm{g}$，溶解后加入 $25.00\ \mathrm{mL}$ $0.1000\ \mathrm{mol\cdot L^{-1}}$ $\mathrm{AgNO_3}$ 标准溶液，过量的 $\mathrm{Ag^+}$ 以铁铵矾为指示剂、用 $0.0500\ \mathrm{mol\cdot L^{-1}}$ $\mathrm{NH_4SCN}$ 返滴定，耗去 $12.50\ \mathrm{mL}$。求试样中 NaCl 的质量分数（$M(\mathrm{NaCl})=58.44\ \mathrm{g\cdot mol^{-1}}$）。
+
+【解】$n(\mathrm{Ag^+})_{总}=0.1000\times25.00=2.500\ \mathrm{mmol}$，$n(\mathrm{SCN^-})=0.0500\times12.50=0.625\ \mathrm{mmol}$，与之反应的 $n(\mathrm{Ag^+})=2.500-0.625=1.875\ \mathrm{mmol}$，即 $n(\mathrm{Cl^-})=1.875\ \mathrm{mmol}$。$m(\mathrm{NaCl})=1.875\times10^{-3}\times58.44=0.1096\ \mathrm{g}$，$w(\mathrm{NaCl})=\frac{0.1096}{0.1500}\times100\%=73.05\%$。
+
+【易错】佛尔哈德法必须在酸性（$\mathrm{HNO_3}$）介质中进行，否则 $\mathrm{Fe^{3+}}$ 水解成红褐色 $\mathrm{Fe(OH)_3}$、终点无法判断；莫尔法则相反，不能在酸性溶液中使用，两种银量法的酸度条件不能对调。
 
 ## 第七章 配位平衡与配位滴定法
 
@@ -426,6 +522,22 @@ $$K^\theta=\frac{(p_Y/p^\theta)^y(p_Z/p^\theta)^z}{(p_A/p^\theta)^a(p_B/p^\theta
 【解】由 $K_{稳}=\frac{[\mathrm{Cu(NH_3)_4^{2+}}]}{[\mathrm{Cu^{2+}}][\mathrm{NH_3}]^4}$ 得 $[\mathrm{Cu^{2+}}]=\frac{0.10}{2.1\times10^{13}\times(0.10)^4}=4.8\times10^{-11}\ \mathrm{mol\cdot L^{-1}}$，说明配合物极稳定。
 
 【易错】$\lg K'=\lg K-\lg\alpha_M-\lg\alpha_Y$ 中 $\alpha\ge1$，副反应只会降低条件稳定常数；把 $\lg\alpha$ 前的负号写成正号、或漏掉 $\lg\alpha_M$，是本章最常见的计算错误。
+
+### 例题 7-3 EDTA 直接滴定测定水的总硬度（期末常见题型）
+
+【例题】取水样 $50.00\ \mathrm{mL}$，调 pH $=10$ 后加铬黑 T，用 $0.01000\ \mathrm{mol\cdot L^{-1}}$ EDTA 标准溶液滴定至溶液由酒红变纯蓝，耗去 $5.20\ \mathrm{mL}$。求水中 $\mathrm{Ca^{2+}}$、$\mathrm{Mg^{2+}}$ 的总浓度（以 $\mathrm{mmol\cdot L^{-1}}$ 计）与总硬度（以 $\mathrm{CaCO_3}$ 计，$\mathrm{mg\cdot L^{-1}}$，$M(\mathrm{CaCO_3})=100.09\ \mathrm{g\cdot mol^{-1}}$）。
+
+【解】EDTA 与金属离子按 1:1 配位，$n(\mathrm{EDTA})=0.01000\times5.20=0.0520\ \mathrm{mmol}$，故 $c_{总}=\frac{0.0520}{0.05000}=1.04\ \mathrm{mmol\cdot L^{-1}}$。折算成 $\mathrm{CaCO_3}$：$\rho=1.04\times10^{-3}\times100.09=0.104\ \mathrm{g\cdot L^{-1}}=104\ \mathrm{mg\cdot L^{-1}}$。
+
+【易错】硬度以 $\mathrm{CaCO_3}$ 计时是"物质的量不变、只换摩尔质量"，不是把 $\mathrm{Ca^{2+}}$ 的质量直接换算；$\mathrm{mmol\cdot L^{-1}}$ 到 $\mathrm{mg\cdot L^{-1}}$ 要乘 $10^{-3}M$，漏掉就差 100 倍。
+
+### 例题 7-4 掩蔽与解蔽的分步测定（期末常见题型）
+
+【例题】某溶液含 $\mathrm{Zn^{2+}}$ 与 $\mathrm{Mg^{2+}}$。取 $25.00\ \mathrm{mL}$，加 KCN 使 $\mathrm{Zn^{2+}}$ 生成 $[\mathrm{Zn(CN)_4}]^{2-}$ 而被掩蔽，以铬黑 T 为指示剂、用 $0.01000\ \mathrm{mol\cdot L^{-1}}$ EDTA 滴定 $\mathrm{Mg^{2+}}$，耗去 $4.00\ \mathrm{mL}$；再加甲醛解蔽并继续滴定，又耗去 $6.00\ \mathrm{mL}$。求原溶液中 $\mathrm{Mg^{2+}}$、$\mathrm{Zn^{2+}}$ 的浓度；已知 $\lg K(\mathrm{ZnY})=16.50$、$\lg K(\mathrm{MgY})=8.70$，判断不掩蔽时能否靠控制酸度分步滴定。
+
+【解】$\mathrm{Mg^{2+}}$：$n=0.01000\times4.00=0.0400\ \mathrm{mmol}$，$c=\frac{0.0400}{25.00}=1.60\times10^{-3}\ \mathrm{mol\cdot L^{-1}}$。$\mathrm{Zn^{2+}}$：甲醛解蔽后释放的 $\mathrm{Zn^{2+}}$ 与 EDTA 仍按 1:1 反应，$n=0.01000\times6.00=0.0600\ \mathrm{mmol}$，$c=\frac{0.0600}{25.00}=2.40\times10^{-3}\ \mathrm{mol\cdot L^{-1}}$。$\Delta\lg K=16.50-8.70=7.80\ge5$，两者配合物稳定性差别足够大，理论上可控制酸度先滴定 $\mathrm{Zn^{2+}}$（pH 4~5、二甲酚橙），再调至 pH 10 滴定 $\mathrm{Mg^{2+}}$；但两者共存时突跃互相干扰，实际更常用 KCN 掩蔽—甲醛解蔽法。
+
+【易错】解蔽剂甲醛必须过量，否则 $\mathrm{Zn(CN)_4^{2-}}$ 解蔽不完全、第二次滴定结果偏低；掩蔽与解蔽只改变副反应系数，不改变被测离子的总量。
 
 ## 第八章 氧化还原平衡与氧化还原滴定法
 
@@ -501,6 +613,22 @@ $$\varphi^\theta_{A/C}=\frac{n_1\varphi_1^\theta+n_2\varphi_2^\theta}{n_1+n_2}$$
 
 【易错】Nernst 方程中的 $n$ 是半反应转移的电子数（如 $\mathrm{Fe^{3+}+e\to Fe^{2+}}$ 中 $n=1$），而 $\lg K=nE^\theta/0.0592$ 中的 $n$ 必须与配平后的总反应一致；两处 $n$ 取错，结果差好几个数量级。
 
+### 例题 8-3 由元素电势图判断歧化（期末常见题型）
+
+【例题】酸性溶液中铜的元素电势图为 $\mathrm{Cu^{2+}}\xrightarrow{0.153\ \mathrm{V}}\mathrm{Cu^+}\xrightarrow{0.521\ \mathrm{V}}\mathrm{Cu}$，汞的为 $\mathrm{Hg^{2+}}\xrightarrow{0.920\ \mathrm{V}}\mathrm{Hg_2^{2+}}\xrightarrow{0.797\ \mathrm{V}}\mathrm{Hg}$。（1）判断 $\mathrm{Cu^+}$ 与 $\mathrm{Hg_2^{2+}}$ 能否自发歧化；（2）求 $\mathrm{Cu^+}$ 歧化反应的 $K^\theta$。
+
+【解】（1）$\mathrm{Cu^+}$：右边的 $\varphi^\theta=0.521\ \mathrm{V}$ 大于左边的 $0.153\ \mathrm{V}$，即 $\mathrm{Cu^+}$ 作氧化剂（还原为 Cu）与作还原剂（氧化为 $\mathrm{Cu^{2+}}$）的趋势同时成立，能自发歧化。$\mathrm{Hg_2^{2+}}$：右边 $0.797\ \mathrm{V}$ 小于左边 $0.920\ \mathrm{V}$，不能歧化，故 $\mathrm{Hg_2^{2+}}$ 在水中稳定存在（$\mathrm{Hg_2Cl_2}$ 可制甘汞电极）。（2）$2\mathrm{Cu^+}\to\mathrm{Cu^{2+}}+\mathrm{Cu}$，$n=1$，$E^\theta=0.521-0.153=0.368\ \mathrm{V}$，$\lg K^\theta=\frac{nE^\theta}{0.0592}=\frac{0.368}{0.0592}=6.22$，$K^\theta=1.7\times10^{6}$，说明 $\mathrm{Cu^+}$ 在水中几乎完全歧化。
+
+【易错】判据是"右大于左则歧化"，对应 $E^\theta=\varphi^\theta_{右}-\varphi^\theta_{左}>0$；两个 $\varphi^\theta$ 相减的顺序弄反会得出完全相反的结论。
+
+### 例题 8-4 高锰酸钾法测定过氧化氢（期末常见题型）
+
+【例题】移取双氧水试样 $25.00\ \mathrm{mL}$，定容至 $250.0\ \mathrm{mL}$；再移取 $25.00\ \mathrm{mL}$，在 $\mathrm{H_2SO_4}$ 介质中用 $0.02000\ \mathrm{mol\cdot L^{-1}}$ $\mathrm{KMnO_4}$ 滴定至微红色半分钟不褪，耗去 $20.00\ \mathrm{mL}$。求原试样中 $\mathrm{H_2O_2}$ 的浓度与质量浓度（$M(\mathrm{H_2O_2})=34.02\ \mathrm{g\cdot mol^{-1}}$）。
+
+【解】$2\mathrm{MnO_4^-}+5\mathrm{H_2O_2}+6\mathrm{H^+}=2\mathrm{Mn^{2+}}+5\mathrm{O_2}+8\mathrm{H_2O}$，故 $n(\mathrm{MnO_4^-}):n(\mathrm{H_2O_2})=2:5$。$n(\mathrm{MnO_4^-})=0.02000\times20.00=0.4000\ \mathrm{mmol}$，$n(\mathrm{H_2O_2})=\frac{5}{2}\times0.4000=1.000\ \mathrm{mmol}$（这是 $25.00\ \mathrm{mL}$ 测定液中的量）。$250.0\ \mathrm{mL}$ 容量瓶中含 $1.000\times\frac{250.0}{25.00}=10.00\ \mathrm{mmol}$，即原 $25.00\ \mathrm{mL}$ 试样含 $10.00\ \mathrm{mmol}$，$c=\frac{10.00}{25.00}=0.4000\ \mathrm{mol\cdot L^{-1}}$，$\rho=0.4000\times34.02=13.61\ \mathrm{g\cdot L^{-1}}$。
+
+【易错】$\mathrm{KMnO_4}$ 与 $\mathrm{H_2O_2}$ 的计量比是 2:5 而不是 1:1；滴定必须用 $\mathrm{H_2SO_4}$ 酸化，用 HCl 会使 $\mathrm{Cl^-}$ 被氧化、多耗标准溶液而结果偏高；两次稀释的倍数不要漏乘。
+
 ## 第九章 重量分析法
 
 【重点】换算因数的写法、溶解度的影响因素、共沉淀与后沉淀的区别、晶形沉淀条件。
@@ -550,6 +678,22 @@ $$\varphi^\theta_{A/C}=\frac{n_1\varphi_1^\theta+n_2\varphi_2^\theta}{n_1+n_2}$$
 
 【易错】换算因数中 $a$、$b$ 是被测元素在分子与分母中的原子个数比，$\mathrm{Fe_2O_3}$ 含 2 个 Fe，漏掉这个 2 会使结果恰好差一倍。
 
+### 例题 9-3 沉淀形式与称量形式不同时的换算因数（期末常见题型）
+
+【例题】称取含铝试样 $0.2000\ \mathrm{g}$，用 8-羟基喹啉沉淀为 $\mathrm{Al(C_9H_6NO)_3}$，干燥后称得 $0.1520\ \mathrm{g}$。求试样中 $\mathrm{Al_2O_3}$ 的质量分数（$M(\mathrm{Al_2O_3})=101.96\ \mathrm{g\cdot mol^{-1}}$，$M(\mathrm{Al(C_9H_6NO)_3})=459.44\ \mathrm{g\cdot mol^{-1}}$）。
+
+【解】称量形式 1 个分子含 1 个 Al，被测组分 $\mathrm{Al_2O_3}$ 1 个分子含 2 个 Al，故 $F=\frac{M(\mathrm{Al_2O_3})}{2M(\mathrm{Al(C_9H_6NO)_3})}=\frac{101.96}{2\times459.44}=0.11096\approx0.1110$。$m(\mathrm{Al_2O_3})=0.1520\times0.11096=0.01687\ \mathrm{g}$，$w(\mathrm{Al_2O_3})=\frac{0.01687}{0.2000}\times100\%=8.43\%$。
+
+【易错】换算因数里"被测组分与称量形式所含被测原子数之比"必须写进分母：$\mathrm{Al_2O_3}$ 含 2 个 Al，漏掉这个 2 会使结果恰好差一倍。称量形式摩尔质量越大，称量相对误差越小，这正是选有机沉淀剂的原因。
+
+### 例题 9-4 共沉淀与后沉淀对结果的影响（期末常见题型）
+
+【例题】用 $\mathrm{BaSO_4}$ 重量法测定试样中 Ba 的含量（称量形式为 $\mathrm{BaSO_4}$），遇到下列情况时结果是偏高、偏低还是无影响？（1）溶液中 $\mathrm{Fe^{3+}}$ 浓度较高且未加掩蔽剂，沉淀呈黄色；（2）在冷、浓溶液中进行沉淀，过滤后发现滤液微浊；（3）用 $\mathrm{H_2S}$ 法沉淀 CuS 测定 $\mathrm{Cu^{2+}}$ 时溶液含 $\mathrm{Zn^{2+}}$，沉淀放置过夜后才过滤。
+
+【解】（1）$\mathrm{Fe^{3+}}$ 随 $\mathrm{BaSO_4}$ 共沉淀（表面吸附与包藏），灼烧后以 $\mathrm{Fe_2O_3}$ 形式留在称量形式中，称量值偏大，结果偏高；应先加掩蔽剂或进行二次沉淀。（2）滤液微浊说明有 $\mathrm{BaSO_4}$ 穿滤损失，称量值偏小，结果偏低；应检查滤纸与倾泻操作。（3）$\mathrm{ZnS}$ 在放置过程中于 CuS 表面后沉淀，灼烧后称量形式中混入 Zn，称量值偏大，结果偏高；应缩短放置时间、控制酸度使 ZnS 不析出。
+
+【易错】共沉淀与后沉淀都使结果偏高，但共沉淀发生在沉淀生成的同时（靠"稀、热、慢、搅、陈"与洗涤减小），后沉淀发生在沉淀生成之后的放置过程中（靠缩短放置时间减小），两者的处理办法不能互换。
+
 ## 第十章 分光光度法
 
 【重点】朗伯-比尔定律及 $A$、$T$ 换算、$\varepsilon$ 的单位、偏离原因、测量条件（$A$ 在 0.2~0.8）。
@@ -595,6 +739,22 @@ $A$ 为吸光度（无量纲），$I_0$、$I$ 为入射与透射光强度，$\va
 
 【易错】$A$ 与 $c$ 成正比，但 $T$ 与 $c$ 是指数关系，绝不能拿透光率直接比较浓度；$T$ 减半不等于浓度减半。
 
+### 例题 10-3 示差法提高高浓度试样的准确度（期末常见题型）
+
+【例题】某有色溶液用 1.0 cm 吸收池测得 $A=1.30$。若以浓度为该试样 0.90 倍的标准溶液作参比、用示差法测量，求相对吸光度 $A_r$ 与相应透光率 $T_r$；设仪器透光率读数误差 $\Delta T=0.5\%$，比较两种方法的相对误差。
+
+【解】普通法：$T=10^{-1.30}=0.050$（即 5.0%），$\frac{\Delta c}{c}=\frac{0.434\Delta T}{T|\lg T|}=\frac{0.434\times0.005}{0.050\times1.30}=3.3\%$。参比溶液 $A_s=0.90\times1.30=1.17$，示差法 $A_r=A-A_s=1.30-1.17=0.13$，$T_r=10^{-0.13}=0.74$（即 74%）。示差法把读数从 1.30 拉回 0.13，相当于把标尺放大了 $\frac{1}{1-0.90}=10$ 倍，相对误差降为 $\frac{3.3\%}{10}=0.33\%$。
+
+【易错】参比溶液不能随便选：$c_s$ 越接近 $c_x$ 放大倍数越大、准确度越高，但 $A_r$ 太小会被仪器噪声吃掉，一般取 $c_s$ 为 $c_x$ 的 0.8~0.95；用空白作参比的普通法在 $A>1.0$ 时误差急剧增大。
+
+### 例题 10-4 偏离比尔定律的判断与测量条件（期末常见题型）
+
+【例题】判断下列情况是否偏离朗伯-比尔定律，并指出属化学因素还是光学因素：（1）$0.20\ \mathrm{mol\cdot L^{-1}}$ 的 $\mathrm{CuSO_4}$ 溶液直接测定吸光度；（2）用 1.0 cm 吸收池测得 $A=1.50$、读数误差 $\Delta T=0.5\%$；（3）显色反应同时生成 1:1 与 1:2 两种配合物；（4）入射光带宽 20 nm，而吸收峰半宽度仅 30 nm。
+
+【解】（1）偏离。浓度过高（一般 $c>0.01\ \mathrm{mol\cdot L^{-1}}$）使分子间作用增强、$\varepsilon$ 随浓度改变，属化学因素，应稀释后测定。（2）未偏离但误差过大：$T=10^{-1.50}=3.2\%$，$\frac{\Delta c}{c}=\frac{0.434\times0.005}{0.0316\times1.50}=4.6\%$，应稀释使 $A$ 落在 0.2~0.8。（3）偏离。两种配合物的 $\varepsilon$ 不同，随浓度改变两者比例也变，$A$ 与 $c$ 不再成正比，属化学因素，应使显色剂过量、只生成一种配合物。（4）偏离。入射光非单色、$\varepsilon$ 随波长变化，属光学因素，应减小狭缝宽度并在 $\lambda_{max}$ 处测定。
+
+【易错】偏离比尔定律有化学与光学两类来源，答题必须点明是哪一类；读数误差引起的相对误差按 $\frac{\Delta c}{c}=\frac{0.434\Delta T}{T|\lg T|}$ 计算，在 $A=0.434$（$T=36.8\%$）时最小，这就是要把 $A$ 控制在 0.2~0.8 的定量依据。
+
 ## 第十一章 元素化学
 
 【重点】s 区与 p 区的典型反应、惰性电子对效应、过渡金属的变色反应与特征检验，多以选择、填空形式出现。
@@ -636,6 +796,22 @@ $A$ 为吸光度（无量纲），$I_0$、$I$ 为入射与透射光强度，$\va
 【记忆】"高锰酸钾紫、重铬酸钾橙、铬酸钾黄、三价铁黄、二价铁绿、铜氨深蓝、普鲁士蓝"。
 
 【易错】$\mathrm{Fe^{3+}}$ 与 KSCN 生成的是血红色配合物而非沉淀；检验 $\mathrm{Fe^{3+}}$ 还可用 $\mathrm{K_4[Fe(CN)_6]}$ 生成普鲁士蓝，两者都不要与 $\mathrm{Fe(OH)_3}$ 的红褐色沉淀混淆。
+
+### 例题 11-3 由电极电势比较氧化性强弱（期末常见题型）
+
+【例题】酸性溶液中 $\varphi^\theta(\mathrm{MnO_4^-/Mn^{2+}})=1.51\ \mathrm{V}$、$\varphi^\theta(\mathrm{Cl_2/Cl^-})=1.36\ \mathrm{V}$、$\varphi^\theta(\mathrm{Cr_2O_7^{2-}/Cr^{3+}})=1.33\ \mathrm{V}$、$\varphi^\theta(\mathrm{Fe^{3+}/Fe^{2+}})=0.771\ \mathrm{V}$。（1）排出 $\mathrm{MnO_4^-}$、$\mathrm{Cl_2}$、$\mathrm{Cr_2O_7^{2-}}$ 的氧化性强弱顺序；（2）判断 $\mathrm{MnO_4^-}$ 与 $\mathrm{Cr_2O_7^{2-}}$ 能否在酸性介质中氧化 $\mathrm{Cl^-}$，并说明 $\mathrm{KMnO_4}$ 滴定为什么不能用 HCl 酸化。
+
+【解】（1）$\varphi^\theta$ 越大氧化型的氧化能力越强：$\mathrm{MnO_4^-}(1.51)>\mathrm{Cl_2}(1.36)>\mathrm{Cr_2O_7^{2-}}(1.33)$。（2）与 $\mathrm{Cl^-}$ 反应时 $\mathrm{MnO_4^-}$ 的 $E^\theta=1.51-1.36=0.15\ \mathrm{V}>0$，能氧化 $\mathrm{Cl^-}$ 析出 $\mathrm{Cl_2}$；$\mathrm{Cr_2O_7^{2-}}$ 的 $E^\theta=1.33-1.36=-0.03\ \mathrm{V}<0$，不能氧化 $\mathrm{Cl^-}$。所以 $\mathrm{KMnO_4}$ 法必须用 $\mathrm{H_2SO_4}$ 酸化，用 HCl 会额外消耗标准溶液、结果偏高；而 $\mathrm{K_2Cr_2O_7}$ 可在 HCl 介质中滴定 $\mathrm{Fe^{2+}}$（$E^\theta=1.33-0.771=0.56\ \mathrm{V}>0$），这正是重铬酸钾法能用盐酸酸化的原因。
+
+【易错】比较氧化性强弱只能比氧化型的 $\varphi^\theta$，不能拿还原型的值来比；判断"能否反应"用 $E^\theta=\varphi^\theta_+-\varphi^\theta_-$，$E^\theta=-0.03\ \mathrm{V}<0$ 时只能说"不能自发进行"，不能写成"不反应"。
+
+### 例题 11-4 用组试剂分离鉴别混合离子（期末常见题型）
+
+【例题】某酸性混合溶液含 $\mathrm{Ag^+}$、$\mathrm{Cu^{2+}}$、$\mathrm{Zn^{2+}}$、$\mathrm{Al^{3+}}$，用 HCl、$\mathrm{H_2S}$、氨水、NaOH 逐步分离并鉴别，写出各步的离子方程式。
+
+【解】第一步加稀 HCl：$\mathrm{Ag^++Cl^-\to AgCl\downarrow}$（白色），离心分离，沉淀为第一组。第二步把滤液调至 $c(\mathrm{HCl})=0.3\ \mathrm{mol\cdot L^{-1}}$ 后通 $\mathrm{H_2S}$：$\mathrm{Cu^{2+}+H_2S\to CuS\downarrow+2H^+}$（黑色），沉淀为第二组；此酸度下 ZnS 溶解度大、不析出，$\mathrm{Al^{3+}}$ 也不生成硫化物。第三步滤液加氨水中和至碱性并通 $\mathrm{H_2S}$：$\mathrm{Zn^{2+}+H_2S+2NH_3\to ZnS\downarrow+2NH_4^+}$（白色），沉淀为第三组；同时 $\mathrm{Al^{3+}+3NH_3\cdot H_2O\to Al(OH)_3\downarrow+3NH_4^+}$（白色胶状）。第四步取白色胶状沉淀加过量 NaOH：$\mathrm{Al(OH)_3+OH^-\to[Al(OH)_4]^-}$，沉淀溶解，证明 $\mathrm{Al^{3+}}$ 存在（两性）；ZnS 不溶于过量 NaOH，可与之区分。
+
+【易错】第二步酸度必须控制在 $0.3\ \mathrm{mol\cdot L^{-1}}$ 左右：酸度过低 ZnS 会一起沉淀、分组失败，酸度过高 CuS 也沉淀不完全；$\mathrm{Al^{3+}}$ 与 $\mathrm{Zn^{2+}}$ 都生成白色沉淀，必须用"过量 NaOH 是否溶解"来区分。
 
 ## 第十二章 试样的分离与富集
 
@@ -680,6 +856,22 @@ $A$ 为吸光度（无量纲），$I_0$、$I$ 为入射与透射光强度，$\va
 【解】$2\mathrm{R-SO_3H+Cu^{2+}\to(R-SO_3)_2Cu+2H^+}$。再生时用较浓的盐酸（或硫酸）淋洗：$(\mathrm{R-SO_3})_2\mathrm{Cu}+2\mathrm{H^+}\to2\mathrm{R-SO_3H}+\mathrm{Cu^{2+}}$，使树脂恢复氢型。
 
 【易错】分配比 $D$ 与分配系数 $K_D$ 不是一回事：$D$ 会随 pH、配位剂浓度变化，只有体系中该物质仅以一种型体存在时两者才相等。
+
+### 例题 12-3 离子交换树脂交换容量的测定（期末常见题型）
+
+【例题】称取干氢型强酸阳离子交换树脂 $1.000\ \mathrm{g}$ 装柱，用 $0.1000\ \mathrm{mol\cdot L^{-1}}$ NaCl 溶液充分淋洗使其全部转为钠型，收集流出液，用 $0.1000\ \mathrm{mol\cdot L^{-1}}$ NaOH 滴定至酚酞终点，耗去 $42.50\ \mathrm{mL}$。求该树脂的交换容量（$\mathrm{mmol\cdot g^{-1}}$）。
+
+【解】交换反应为 $\mathrm{R-SO_3H+Na^+\to R-SO_3Na+H^+}$，每交换 1 个 $\mathrm{Na^+}$ 放出 1 个 $\mathrm{H^+}$，两者物质的量相等。$n(\mathrm{H^+})=0.1000\times42.50=4.250\ \mathrm{mmol}$，故交换容量为 $\frac{4.250}{1.000}=4.25\ \mathrm{mmol\cdot g^{-1}}$。
+
+【易错】交换容量是"每克干树脂"能交换的物质的量，必须用干树脂质量；淋洗不充分（树脂未全部转为钠型）会使结果偏低。再生时用较浓的 HCl 把树脂重新转为氢型，交换容量才恢复。
+
+### 例题 12-4 纸色谱 $R_f$ 与分离判断（期末常见题型）
+
+【例题】上行法纸色谱中，溶剂前沿距原点 $12.0\ \mathrm{cm}$，A、B、C 三组分斑点中心距原点分别为 $3.0$、$5.4$、$5.6\ \mathrm{cm}$。求三组分的 $R_f$，判断哪两组分不能分开，并提出改进办法。
+
+【解】$R_f(\mathrm{A})=\frac{3.0}{12.0}=0.25$，$R_f(\mathrm{B})=\frac{5.4}{12.0}=0.45$，$R_f(\mathrm{C})=\frac{5.6}{12.0}=0.47$。B 与 C 的 $R_f$ 只差 0.02，两斑点必然重叠、不能分开；A 与 B 相差 0.20，可以分开。改进办法：改变展开剂的极性或配比使 B、C 的分配系数差别增大，改用吸附性能不同的滤纸，或采用多次展开、双向展开以延长有效展开距离。
+
+【易错】$R_f$ 的分子与分母都以原点为起点（斑点中心到原点、溶剂前沿到原点），分母不是"斑点移动距离"；展开时必须密闭饱和、温度恒定，否则 $R_f$ 重现性差，不能用于定性鉴别。
 
 ## 附录 常用数据与公式速查
 
