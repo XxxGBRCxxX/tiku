@@ -348,6 +348,63 @@
     return { counts: out, total: total, over: over };
   }
 
+  /* 同一道题被导入两遍很常见：按「去掉标点与空白后的题干」去重，只留第一条 */
+  function stemKey(q) {
+    return disp(String((q && q.stem) || ''))
+      .replace(/[\s，。、；：？！“”‘’（）()【】\[\]·.,;:?!"'`~—\-]/g, '')
+      .toLowerCase();
+  }
+  function dedupeByStem(list) {
+    const seen = new Set();
+    const out = [];
+    (list || []).forEach((q) => {
+      const k = stemKey(q);
+      if (!k || seen.has(k)) return;
+      seen.add(k);
+      out.push(q);
+    });
+    return out;
+  }
+
+  /* 名额按各组的题量等比例分（最大余额法），一组分到的绝不超过它自己的题量 */
+  function allocate(total, groups) {
+    const n = Math.max(0, Math.floor(total));
+    const sum = groups.reduce((a, g) => a + g.items.length, 0);
+    if (!sum || !n) return groups.map(() => 0);
+    const raw = groups.map((g) => n * g.items.length / sum);
+    const out = raw.map((v, i) => Math.min(groups[i].items.length, Math.floor(v)));
+    let left = Math.min(sum, n) - out.reduce((a, b) => a + b, 0);
+    const order = raw.map((v, i) => [v - Math.floor(v), i]).sort((x, y) => y[0] - x[0]);
+    for (let i = 0; left > 0 && i < order.length * 3; i++) {
+      const gi = order[i % order.length][1];
+      if (out[gi] < groups[gi].items.length) { out[gi]++; left--; }
+    }
+    return out;
+  }
+
+  /* 某一类题里，按章节分摊名额（章节之间均匀，章节内部随机） */
+  function pickWithinType(of, n, rnd, seq) {
+    if (!n) return [];
+    if (seq) return of.slice(0, n);
+    const by = new Map();
+    of.forEach((q) => {
+      const k = q.chapter || '';
+      if (!by.has(k)) by.set(k, []);
+      by.get(k).push(q);
+    });
+    const groups = Array.from(by.keys()).sort().map((k) => ({ key: k, items: by.get(k) }));
+    const quota = allocate(n, groups);
+    const out = [];
+    groups.forEach((g, i) => {
+      if (quota[i]) out.push.apply(out, shuffle(g.items, rnd).slice(0, quota[i]));
+    });
+    if (out.length < n) {
+      const used = new Set(out.map((q) => q.id));
+      out.push.apply(out, shuffle(of.filter((q) => !used.has(q.id)), rnd).slice(0, n - out.length));
+    }
+    return out;
+  }
+
   function pickQuestions(questions, spec) {
     const s = spec || {};
     let pool = Array.isArray(s.questions) ? s.questions : (questions || []);
@@ -356,6 +413,7 @@
       pool = pool.filter((q) => set.has(q.id));
     }
     pool = filterQuestions(pool, s);
+    if (s.dedupe !== false) pool = dedupeByStem(pool);
     const rnd = s.rnd || rndOf(s.seed);
     const counts = clampCounts(s.counts || {}, pool).counts;
     const hasCount = TYPE_ORDER.some((k) => Number(counts[k]) > 0);
@@ -367,8 +425,7 @@
       const n = counts[k];
       if (!n) return;
       const of = pool.filter((q) => q.type === k);
-      const picked = s.order === 'seq' ? of.slice(0, n) : shuffle(of, rnd).slice(0, n);
-      out.push.apply(out, picked);
+      out.push.apply(out, pickWithinType(of, n, rnd, s.order === 'seq'));
     });
     return s.order === 'seq' ? out : shuffle(out, rnd);
   }
@@ -1062,12 +1119,70 @@
     return { list, untagged };
   }
 
+  /* 已下线的旧内置题库名（主干）→ 现在的内置题库 id；「人工智能导论」换成了 700 题的「人工智能与大数据 十讲作业」 */
+  const OBSOLETE_BUILTIN_NAMES = { '人工智能导论': 'ai' };
+  /* 示例题库早已下线，留个前缀把本机残留认出来 */
+  const DEMO_BANK_PREFIX = '示例题库';
+
+  /* 题库名主干：去掉「期末/期中/复习/作业/练习/模拟/考试/题库/真题/试卷」这些尾巴（与 app.js 的 nameStem 同口径） */
+  function nameStem(s) {
+    let t = normLoose(s), last = '';
+    while (t && t !== last) {
+      last = t;
+      t = t.replace(/(期末|期中|复习|作业|练习|模拟|考试|题库|真题|试卷)+$/, '');
+    }
+    return t;
+  }
+
+  /* 本机题库里「早就该退休」的旧版（只判定，不改传入数组）。判据任一：
+   *   a. 名字以「示例题库」开头 —— 示例题库已下线；
+   *   b. 名字主干命中 OBSOLETE_BUILTIN_NAMES —— 旧内置题库已下线，且题数不多于替代它的内置题库；
+   *   c. 90% 以上题目（按 id 或 stemKey）能在一份「题数更多且名字不同」的内置题库里找到，且至少命中 5 题 —— 旧版内置的裁剪残留。
+   *      （题数相等 / 名字相同不算：首页点「开始练习」载入的就是内置题库的完整副本，不能把它当旧版删掉。）
+   * 返回 [{ id, name, n, into: 对应的内置题库名（示例题库为空串）, why }]。 */
+  function legacyBanks(banks, builtin) {
+    const all = builtin && typeof builtin === 'object' ? builtin : {};
+    const bis = Object.keys(all).map((id) => {
+      const qs = (all[id] && all[id].questions) || [];
+      const ids = new Set();
+      const stems = new Set();
+      qs.forEach((q) => { if (q && q.id) ids.add(q.id); const k = stemKey(q); if (k) stems.add(k); });
+      return { id, name: (all[id] && all[id].name) || id, n: qs.length, ids, stems };
+    });
+    const out = [];
+    (banks || []).forEach((b) => {
+      if (!b) return;
+      const name = str(b.name);
+      const qs = Array.isArray(b.questions) ? b.questions : [];
+      const n = qs.length;
+      const stem = nameStem(name);
+      if (stem.indexOf(DEMO_BANK_PREFIX) === 0) { out.push({ id: b.id, name, n, into: '', why: '示例题库已下线' }); return; }
+      const retiredId = OBSOLETE_BUILTIN_NAMES[stem];
+      if (retiredId && all[retiredId] && n <= ((all[retiredId].questions) || []).length) {
+        out.push({ id: b.id, name, n, into: all[retiredId].name || retiredId, why: '旧版内置题库已下线' });
+        return;
+      }
+      if (!n) return;
+      let hit = null;
+      bis.forEach((bi) => {
+        if (hit || n >= bi.n) return;
+        if (normLoose(name) === normLoose(bi.name)) return;
+        let same = 0;
+        qs.forEach((q) => { if ((q && q.id && bi.ids.has(q.id)) || bi.stems.has(stemKey(q))) same++; });
+        if (same >= 5 && same / n >= 0.9) hit = bi;
+      });
+      if (hit) out.push({ id: b.id, name, n, into: hit.name, why: '题目与内置题库重复' });
+    });
+    return out;
+  }
+
   return {
     SCHEMA, TYPES, TYPE_ORDER, DIFFS, DIFF_KEYS, toDiff, diffLabel,
-    validateBank, tagPool,
+    validateBank, tagPool, legacyBanks,
     str, norm, normLoose, toNumber, judgeValue, splitKeys, keysToLetters,
     answerOf, maxScore, partialOf, grade,
     shuffle, pickQuestions, filterQuestions, clampCounts, hashSeed, rndOf, randomSeed, buildIndex,
+    stemKey, dedupeByStem, allocate,
     uid, normalizeQuestion, normalizeBank, countTypes, diffCounts, mergeBank,
     summarize, fmtDuration,
     parseText, parseJSONLoose, bankFromJSON, toPlain,

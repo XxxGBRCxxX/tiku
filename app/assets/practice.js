@@ -14,6 +14,53 @@
   var S = null;
   var timer = null;
 
+  /* ---------------- 暂时退出 / 接着做 ----------------
+   * 存在 localStorage 的 tiku_sess_v1 里，按题库 id 一份：题号、已答、已判、剩余时间。
+   * 交卷或「放弃本次」才删；刷新页面、关掉浏览器都还在。 */
+  var SESS_KEY = 'tiku_sess_v1';
+  function sessAll() {
+    try { return JSON.parse(localStorage.getItem(SESS_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function sessPut(bankId, v) {
+    var all = sessAll();
+    if (v) all[bankId] = v; else delete all[bankId];
+    try { localStorage.setItem(SESS_KEY, JSON.stringify(all)); } catch (e) { /* 无痕模式写不进去就算了 */ }
+  }
+  function saveSession() {
+    if (!S || S.submitted) return;
+    sessPut(S.bankId, {
+      ids: S.questions.map(function (q) { return q.id; }),
+      idx: S.idx, answers: S.answers, judged: S.judged,
+      mode: S.mode, feedback: S.feedback,
+      startedAt: S.startedAt, remainMs: S.deadline ? Math.max(0, S.deadline - Date.now()) : 0,
+      usedMs: Date.now() - S.startedAt,
+      seed: S.seed, chapters: S.chapters, tags: S.tags, diffs: S.diffs,
+      at: Date.now()
+    });
+  }
+  function ageText(ms) {
+    var d = Math.max(0, Date.now() - (ms || 0));
+    if (d < 60000) return '刚刚';
+    if (d < 3600000) return Math.round(d / 60000) + ' 分钟前';
+    if (d < 86400000) return Math.round(d / 3600000) + ' 小时前';
+    return Math.round(d / 86400000) + ' 天前';
+  }
+  TK.savedSession = function (bankId) {
+    var v = sessAll()[bankId];
+    if (!v || !v.ids || !v.ids.length) return null;
+    return v;
+  };
+  TK.dropSession = function (bankId) { sessPut(bankId, null); };
+  TK.resumeSession = function (bankId) {
+    var v = TK.savedSession(bankId);
+    if (!v || !bank(bankId)) return false;
+    TK.startSession({
+      bankId: bankId, ids: v.ids, mode: v.mode, feedback: v.feedback, order: 'seq',
+      seed: v.seed, chapters: v.chapters, tags: v.tags, diffs: v.diffs, resume: v
+    });
+    return true;
+  };
+
   function bank(id) { return TK.bankById(id); }
   function typeLabel(t) { return (C.TYPES[t] || { label: t }).label; }
 
@@ -34,8 +81,21 @@
       }).join('') + '</div>';
     };
 
+    var saved = TK.savedSession(bankId);
+    var resumeBox = '';
+    if (saved && saved.mode === mode) {
+      var doneSaved = Object.keys(saved.answers || {}).filter(function (k) {
+        var a = saved.answers[k];
+        return a && ((a.keys && a.keys.length) || a.judge || (a.text || []).some(function (x) { return String(x || '').trim(); }));
+      }).length;
+      resumeBox = '<div class="field resume-box"><label>上次没做完</label>' +
+        '<p class="hint">第 ' + Math.min(saved.ids.length, (Number(saved.idx) || 0) + 1) + ' / ' + saved.ids.length + ' 题 · 已答 ' +
+        doneSaved + ' 题 · ' + ageText(saved.at) + (saved.remainMs ? ' · 还剩 ' + C.fmtDuration(saved.remainMs) : '') + '</p>' +
+        '<div class="row"><button class="btn pri" data-act="resume" data-id="' + esc(bankId) + '">继续上次</button>' +
+        '<button class="btn ghost" data-act="resumeDrop" data-id="' + esc(bankId) + '">清掉这份进度</button></div></div>';
+    }
     TK.modal(mode === 'recite' ? '背诵模式' : (mode === 'exam' ? '模拟考试' : '开始练习'),
-      '<p class="hint">' + esc(b.name) + ' · 共 ' + b.questions.length + ' 题</p>' +
+      '<p class="hint">' + esc(b.name) + ' · 共 ' + b.questions.length + ' 题</p>' + resumeBox +
       '<div class="field"><label>章节 · 可多选（不选 = 全都要）</label>' +
       (chs.length ? chipList(chs, 'ch', '章节') : '') +
       (chs.length ? '<div class="row"><button class="btn sm ghost" data-act="pickAll" data-scope="ch">全选</button>' +
@@ -270,7 +330,20 @@
       deadline: cfg.limitMin ? Date.now() + cfg.limitMin * 60000 : 0,
       submitted: false, result: null
     };
+    if (cfg.resume) {
+      var r = cfg.resume;
+      /* 只认还在这个题库里的题：题库被删过、题目被删过就丢掉那条记录 */
+      S.answers = r.answers || {};
+      S.judged = r.judged || {};
+      S.idx = Math.max(0, Math.min(Number(r.idx) || 0, qs.length - 1));
+      S.startedAt = Number(r.startedAt) || S.startedAt;
+      if (S.limitMs > 0) {
+        var left = Number(r.remainMs);
+        S.deadline = Date.now() + (left > 0 ? left : 0);
+      }
+    }
     startTimer();
+    saveSession();
     TK.nav('practice');
   };
 
@@ -444,6 +517,7 @@
   function submitAll(auto) {
     if (!S || S.submitted) return;
     stopTimer();
+    TK.dropSession(S.bankId);
     var totalMax = 0;
     var got = 0;
     var right = 0, wrong = 0, half = 0, empty = 0;
@@ -702,7 +776,7 @@
           var i = a.keys.indexOf(key);
           if (i >= 0) a.keys.splice(i, 1); else a.keys.push(key);
         }
-        TK.render();
+        TK.render(); saveSession();
         if (q.type === 'single' && S.feedback === 'per' && TK.state().prefs.autoNext) {
           S.judged[q.id] = gradeNow(q); TK.render();
           setTimeout(function () { if (S && !S.submitted) nextQ(); }, 650);
@@ -711,7 +785,7 @@
       case 'judge':
         if (!a) break;
         a.judge = t.getAttribute('data-v');
-        TK.render();
+        TK.render(); saveSession();
         if (S.feedback === 'per' && TK.state().prefs.autoNext) {
           S.judged[q.id] = gradeNow(q); TK.render();
           setTimeout(function () { if (S && !S.submitted) nextQ(); }, 650);
@@ -721,22 +795,47 @@
         if (!q) break;
         if (!answered(q)) { TK.toast('先作答再提交', 'err'); break; }
         S.judged[q.id] = gradeNow(q);
-        TK.render();
+        TK.render(); saveSession();
         break;
       case 'next': nextQ(); break;
       case 'prev':
-        if (S && S.idx > 0) { S.idx--; TK.render(); }
+        if (S && S.idx > 0) { S.idx--; TK.render(); saveSession(); }
         break;
       case 'jump':
-        if (S) { S.idx = Number(t.getAttribute('data-i')) || 0; TK.render(); }
+        if (S) { S.idx = Number(t.getAttribute('data-i')) || 0; TK.render(); saveSession(); }
         break;
       case 'submit':
         TK.confirmBox('交卷', '还有 ' + (S.questions.length - S.questions.filter(answered).length) + ' 题没作答，交卷后不能再改。', '交卷', function () { submitAll(false); });
         break;
       case 'quit':
-        TK.confirmBox('退出练习', '本题进度不会计入统计。', '退出', function () {
-          stopTimer(); S = null; TK.nav('home');
-        });
+        TK.modal('退出这个题组',
+          '<p class="hint">第 ' + (S.idx + 1) + ' / ' + S.questions.length + ' 题 · 已答 ' +
+          S.questions.filter(answered).length + ' 题' + (S.deadline ? ' · 还剩 ' + C.fmtDuration(Math.max(0, S.deadline - Date.now())) : '') + '</p>' +
+          '<p class="hint">「暂时退出」会把进度存在这台设备上；下次进同一个题库点「继续上次」就能接着做。交卷才算一次练习。</p>',
+          '<button class="btn ghost" data-act="quitKeep">继续做</button>' +
+          '<button class="btn warn" data-act="quitDrop">放弃本次</button>' +
+          '<button class="btn pri" data-act="quitPause">暂时退出</button>');
+        break;
+      case 'quitKeep':
+        TK.closeModal();
+        break;
+      case 'quitPause':
+        saveSession(); stopTimer(); S = null; TK.closeModal(); TK.nav('home');
+        TK.toast('进度已存在这台设备上');
+        break;
+      case 'quitDrop':
+        if (S) TK.dropSession(S.bankId);
+        stopTimer(); S = null; TK.closeModal(); TK.nav('home');
+        TK.toast('这次的进度已经清掉');
+        break;
+      case 'resume':
+        TK.closeModal();
+        if (!TK.resumeSession(t.getAttribute('data-id'))) TK.toast('这条进度对应的题已经没了', 'err');
+        break;
+      case 'resumeDrop':
+        TK.dropSession(t.getAttribute('data-id'));
+        TK.closeModal();
+        TK.toast('已清掉上次的进度');
         break;
       case 'qFav': {
         if (!q) break;
@@ -856,6 +955,7 @@
       var q = cur(); if (!q) return;
       var a = curAns(q);
       a.text[Number(t.getAttribute('data-blank'))] = t.value;
+      saveSession();
       var doneEl = document.querySelector('.quiz-meta .muted');
       /* 只更新进度条与「已答」，避免整页重绘吞掉焦点 */
       var doneN = S.questions.filter(answered).length;
@@ -867,6 +967,7 @@
     if (t.getAttribute && t.getAttribute('data-act') === 'shortText' && S && !S.submitted) {
       var q2 = cur(); if (!q2) return;
       curAns(q2).text[0] = t.value;
+      saveSession();
       return;
     }
     if (t.id === 'edSearch') { editing.search = t.value; TK.render(); document.getElementById('edSearch').focus(); return; }
@@ -899,7 +1000,7 @@
 
   function nextQ() {
     if (!S) return;
-    if (S.idx < S.questions.length - 1) { S.idx++; TK.render(); }
+    if (S.idx < S.questions.length - 1) { S.idx++; TK.render(); saveSession(); }
     else if (S.feedback === 'per') submitAll(false);
     else TK.toast('这是最后一题，可以交卷了');
   }

@@ -24,6 +24,16 @@
       .replace(/[\s·・．.,，、_\-—]/g, '')
       .toLowerCase();
   }
+  /* 题库名的主干：去掉「期末/复习/作业/题库」这些尾巴，用来认「同一份题库的旧版本」 */
+  function nameStem(s) {
+    var t = normName(s);
+    var last = '';
+    while (t && t !== last) {
+      last = t;
+      t = t.replace(/(期末|期中|复习|作业|练习|模拟|考试|题库|真题|试卷)+$/, '');
+    }
+    return t;
+  }
   function pad(n) { return String(n).padStart(2, '0'); }
   function nowISO() { return new Date().toISOString(); }
   function dateText(iso) {
@@ -269,6 +279,8 @@
       '<div class="bank-meta">错题 ' + wrongN + ' · 收藏 ' + favN + ' · ' + dateText(b.updatedAt) + '</div>' +
       '<div class="bank-acts">' +
       '<button class="btn pri" data-act="practice" data-bank="' + esc(b.id) + '">开始练习</button>' +
+      (window.TK && TK.savedSession && TK.savedSession(b.id)
+        ? '<button class="btn" data-act="resume" data-id="' + esc(b.id) + '">继续上次</button>' : '') +
       (wrongN ? '<button class="btn warn" data-act="wrongQuick" data-bank="' + esc(b.id) + '">错题速刷 ' + wrongN + '</button>' : '') +
       '<button class="btn" data-act="recite" data-bank="' + esc(b.id) + '">背题</button>' +
       '<button class="btn" data-act="exam" data-bank="' + esc(b.id) + '">模拟考</button>' +
@@ -303,13 +315,13 @@
       '</section>' +
       '<div class="quick">' +
       '<button class="btn pri block" data-act="import"><i class="i-ico">' + ICON.plus + '</i>导入 / 新建题库</button>' +
+      (list.length ? '<button class="btn block" data-act="tidy">整理题库</button>' : '') +
       '<button class="btn block" data-act="wrong">错题本 <b>' + wrongN + '</b></button>' +
       '<button class="btn block" data-act="stats">统计 · 平均 ' + (rec.sessions ? rec.avgScore : '—') + '</button>' +
       '</div>' +
       '<div class="list">' + builtinCards() + list.map(bankCard).join('') + '</div>' +
       (list.length || builtinCards() ? '' :
-        emptyBox('还没有题库。点上面的「导入 / 新建题库」载入，或先看示例题库。',
-          '<button class="btn pri" data-act="demo">载入示例题库</button>'));
+        emptyBox('还没有题库。点上面的「导入 / 新建题库」载入。'));
 
   };
 
@@ -328,8 +340,7 @@
       '<div class="card">' +
       '<h3>② 粘贴 JSON</h3>' +
       '<textarea id="pasteJson" class="area" rows="6" placeholder=\'{"name":"我的题库","questions":[{"type":"single","stem":"…","options":[{"key":"A","text":"…"}],"answer":["A"]}]}\'></textarea>' +
-      '<div class="row"><button class="btn pri" data-act="importJson">解析并导入</button>' +
-      '<button class="btn" data-act="pasteDemo">填入示例</button></div>' +
+      '<div class="row"><button class="btn pri" data-act="importJson">解析并导入</button></div>' +
       '</div>' +
       '<div class="card">' +
       '<h3>③ 粘贴题目文本（Word 里直接复制）</h3>' +
@@ -548,6 +559,36 @@
     save(true);
   }
 
+  /* 本机题库里与内置题库重复的旧版本：名字主干相同，或同一学科但题更少 */
+  /* 手动「整理题库」与启动自动清理用的是同一套判据（bank-core.js 的 legacyBanks）：
+     不再按「科目相同 + 题数不超过内置」乱认，那样会把自编的数学小测也当成旧版。 */
+  function tidyPlan() {
+    return legacyPlan();
+  }
+  var tidyPending = [];
+
+  /* 启动时自动清理的旧版残留：判定在 bank-core.js 的 legacyBanks 里（示例题库 / 已下线的旧内置名 / 题目与内置 90% 以上重复） */
+  function legacyPlan() {
+    return C.legacyBanks(state.banks, window.TIKU_BUILTIN || {});
+  }
+
+  /* 按 plan 删题库，同时清掉它的错题 / 收藏 / 暂存的练习进度（练习统计记录保留） */
+  function purgeBanks(plan) {
+    var gone = 0, removed = {};
+    (plan || []).forEach(function (x) {
+      var i = state.banks.findIndex(function (b) { return b.id === x.id; });
+      if (i < 0) return;
+      state.banks.splice(i, 1);
+      delete state.wrong[x.id];
+      delete state.fav[x.id];
+      removed[x.id] = 1;
+      if (TK.dropSession) TK.dropSession(x.id);
+      gone++;
+    });
+    if (removed[state.lastBank]) state.lastBank = '';
+    return gone;
+  }
+
   function importBank(raw, fallbackName) {
     var bank;
     try {
@@ -639,21 +680,6 @@
     return String(s || '题库').replace(/[\\/:*?"<>|\r\n]+/g, '_').slice(0, 60);
   }
 
-  function demoBank() {
-    return {
-      name: '示例题库 · 高数极限',
-      subject: '数学',
-      questions: [
-        { type: 'single', stem: '$\\lim_{x\\to 0}\\frac{\\sin x}{x}$ =（ ）', options: [{ key: 'A', text: '$0$' }, { key: 'B', text: '$1$' }, { key: 'C', text: '$\\infty$' }, { key: 'D', text: '不存在' }], answer: ['B'], analysis: '第一个重要极限：等价无穷小 $\\sin x\\sim x$，所以比值为 1。', score: 2 },
-        { type: 'multiple', stem: '下列函数在 x=0 处连续的是（多选）', options: [{ key: 'A', text: 'sinx' }, { key: 'B', text: '1/x' }, { key: 'C', text: 'x²' }, { key: 'D', text: '|x|' }], answer: ['A', 'C', 'D'], partial: '1/4', analysis: '1/x 在 0 处无定义。', score: 4 },
-        { type: 'judge', stem: '函数在某点可导，则在该点必连续。', answer: '对', analysis: '可导 ⇒ 连续，反之不成立。', score: 2 },
-        { type: 'blank', stem: '$\\lim_{x\\to\\infty}\\left(1+\\frac{1}{x}\\right)^{x}=$ ______', blanks: [['e', 'E']], answer: ['e'], analysis: '第二个重要极限，值为 $\\mathrm{e}\\approx 2.718$。', score: 2 },
-        { type: 'single', stem: '$\\int_0^{\\pi}\\sin x\\,\\mathrm{d}x$ 的值是（ ）', options: [{ key: 'A', text: '$0$' }, { key: 'B', text: '$2$' }, { key: 'C', text: '$\\pi$' }, { key: 'D', text: '$-2$' }], answer: ['B'], analysis: '$[-\\cos x]_0^{\\pi}=-(\\cos\\pi-\\cos 0)=2$。', score: 2 },
-        { type: 'short', stem: '叙述函数在一点连续的定义。', answer: ['极限存在', '函数值存在', '二者相等'], score: 5 }
-      ]
-    };
-  }
-
   /* ---------------- 事件 ---------------- */
 
   document.addEventListener('click', function (e) {
@@ -673,10 +699,6 @@
       case 'stats': nav('stats'); break;
       case 'settings': nav('settings'); break;
       case 'closeModal': closeModal(); break;
-      case 'demo':
-        importBank(demoBank(), '示例题库');
-        nav('home');
-        break;
       case 'loadBuiltin':
         (function () {
           var id = t.getAttribute('data-id');
@@ -709,9 +731,6 @@
           var b = importBank(raw, '粘贴导入');
           if (b) nav('home');
         } catch (err) { toast(err.message, 'err'); }
-        break;
-      case 'pasteDemo':
-        $('#pasteJson').value = JSON.stringify(demoBank(), null, 2);
         break;
       case 'importText': {
         var txt = $('#pasteText').value;
@@ -762,6 +781,26 @@
         promptBox('重命名', '题库名称', b0.name, function (v) {
           b0.name = v; touchBank(b0); save(true); render(); toast('已改名');
         });
+        break;
+      }
+      case 'tidy': {
+        tidyPending = tidyPlan();
+        if (!tidyPending.length) { toast('本机题库里没有认出的旧版残留'); break; }
+        var rows = tidyPending.map(function (x) {
+          return '<li><b>' + esc(x.name) + '</b>（' + x.n + ' 题）<span class="muted">' + (x.into ? '→ 用内置的「' + esc(x.into) + '」' : '→ 可直接删掉') + '</span></li>';
+        }).join('');
+        TK.modal('整理题库',
+          '<p class="hint">下面 ' + tidyPending.length + ' 份是本机里认出的旧版题库残留（示例题库 / 已下线的旧版 / 和内置题库重复的裁剪件）。删掉的只是题库本身与它的错题、收藏和暂存进度，练习统计还留着。</p>' +
+          '<ul class="tidy-list">' + rows + '</ul>',
+          '<button class="btn ghost" data-act="closeModal">取消</button>' +
+          '<button class="btn warn" data-act="tidyGo">删掉这 ' + tidyPending.length + ' 份</button>');
+        break;
+      }
+      case 'tidyGo': {
+        var gone = purgeBanks(tidyPending);
+        tidyPending = [];
+        save(true); TK.closeModal(); nav('home');
+        toast('清掉 ' + gone + ' 份旧题库');
         break;
       }
       case 'delBank':
@@ -954,6 +993,10 @@
   /* ---------------- 启动 ---------------- */
 
   state = load();
+  /* 历史遗留的旧版 / 示例题库会在首页多出一张旧卡：启动时按内容认出来直接清掉（判定在 bank-core.js 的 legacyBanks） */
+  var legacy = legacyPlan();
+  var legacyN = legacy.length ? purgeBanks(legacy) : 0;
+  if (legacyN) save(true);
   applyTheme();
   TK.state = function () { return state; };
   TK.save = save;
@@ -984,6 +1027,7 @@
   var h = (location.hash || '').replace(/^#\//, '');
   if (h && VIEWS[h]) route.view = h;
   render();
+  if (legacyN) toast('已自动清理 ' + legacyN + ' 份旧版题库');
 
   window.addEventListener('hashchange', function () {
     var v = (location.hash || '').replace(/^#\//, '');
