@@ -58,10 +58,25 @@
 
   /* 显示用：只收拾空白，**不折叠全角标点**（题目正文里的 ，（） 要原样留着） */
   function disp(s) {
+    /* 代码题（Python 等）必须保留换行与行首缩进：
+     * 行首有空格/Tab 的行当作代码行，只把 Tab 换成 4 个空格、去掉行尾空白，不动缩进；
+     * 普通文本行照旧收拾多余空白。 */
     return str(s)
+      .replace(/\r\n?/g, '\n')
       .replace(/\u00a0/g, ' ')
-      .replace(/[\u3000\t]+/g, ' ')
-      .replace(/[ ]{2,}/g, ' ')
+      .split('\n')
+      .map(function (line) {
+        var m = /^([ \t]*)([\s\S]*)$/.exec(line);
+        var lead = m[1].replace(/\t/g, '    ');
+        var body = m[2];
+        if (lead) return lead + body.replace(/[ \t]+$/g, '');
+        return body
+          .replace(/[\u3000]+/g, ' ')
+          .replace(/[ ]{2,}/g, ' ')
+          .replace(/[ \t]+$/g, '');
+      })
+      .join('\n')
+      .replace(/^\n+|\n+$/g, '')
       .trim();
   }
 

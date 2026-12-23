@@ -96,7 +96,9 @@
         showScore: true,
         wrongClearN: 2,
         evalSkin: 'dark',
-        sheetOpen: true
+        sheetOpen: true,
+        fxCorrect: true,
+        fxCombo: true
       },
       evalHist: [],
       lastBank: '',
@@ -638,6 +640,8 @@
       '<div class="field"><label>错题本：同一题连续答对几次自动移出（0 = 不移出）</label>' +
       '<input type="number" min="0" max="20" class="num" data-pref="wrongClearN" value="' + (p.wrongClearN == null ? 2 : p.wrongClearN) + '"></div>' +
       '<div class="field"><label>答题卡默认展开（关掉后进入练习先折叠，点一下再展开）</label><label class="switch"><input type="checkbox" data-pref="sheetOpen"' + (p.sheetOpen !== false ? ' checked' : '') + '><i></i></label></div>' +
+      '<div class="field"><label>答对特效（答对时卡片闪一下并飞出 ✓ 粒子）</label><label class="switch"><input type="checkbox" data-pref="fxCorrect"' + (p.fxCorrect !== false ? ' checked' : '') + '><i></i></label></div>' +
+      '<div class="field"><label>连对特效（连续答对 2 题起飘出 Combo 字样）</label><label class="switch"><input type="checkbox" data-pref="fxCombo"' + (p.fxCombo !== false ? ' checked' : '') + '><i></i></label></div>' +
       '</div>' +
       '<div class="card"><h3>数据</h3>' +
       '<p class="hint">题库、记录、错题、收藏全在这台设备的浏览器里，不上传。</p>' +

@@ -440,6 +440,48 @@
     }
   }
 
+  /* ---------------- 答对 / 连对 Combo 特效（可在设置里分别关闭） ---------------- */
+  function fxOn(key) { return TK.state().prefs[key] !== false; }
+  function fxPlayCorrect() {
+    if (!fxOn('fxCorrect') || typeof document === 'undefined') return;
+    var card = document.querySelector('.qcard');
+    if (card) {
+      card.classList.remove('fx-correct');
+      void card.offsetWidth;
+      card.classList.add('fx-correct');
+    }
+    var host = document.createElement('div');
+    host.className = 'fx-burst';
+    host.setAttribute('aria-hidden', 'true');
+    var tick = document.createElement('b');
+    tick.className = 'fx-tick';
+    tick.textContent = '✓';
+    host.appendChild(tick);
+    var colors = ['#22c55e', '#16a34a', '#fbbf24', '#38bdf8', '#f472b6'];
+    for (var i = 0; i < 14; i++) {
+      var bit = document.createElement('i');
+      bit.className = 'fx-bit';
+      bit.style.setProperty('--a', String(Math.round(i / 14 * 360 + Math.random() * 10)) + 'deg');
+      bit.style.setProperty('--d', String(Math.round(46 + Math.random() * 46)) + 'px');
+      bit.style.setProperty('--h', colors[i % colors.length]);
+      bit.style.animationDelay = Math.round(Math.random() * 70) + 'ms';
+      host.appendChild(bit);
+    }
+    document.body.appendChild(host);
+    setTimeout(function () { if (host.parentNode) host.parentNode.removeChild(host); }, 1100);
+  }
+  function fxPlayCombo(n) {
+    if (!fxOn('fxCombo') || typeof document === 'undefined') return;
+    n = Number(n) || 0;
+    if (n < 2) return;
+    var el = document.createElement('div');
+    el.className = 'fx-combo' + (n >= 5 ? ' hot5' : (n >= 3 ? ' hot' : ''));
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = 'Combo <span>×' + n + '</span>';
+    document.body.appendChild(el);
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 1500);
+  }
+
   /* ---------------- 视图：作答 ---------------- */
 
   TK.VIEWS.practice = function () {
@@ -1313,6 +1355,7 @@
         if (q.type === 'single' && S.feedback === 'per' && TK.state().prefs.autoNext) {
           S.judged[q.id] = gradeNow(q); noteStreak(S.judged[q.id]); TK.render(); saveSession();
           if (S.judged[q.id].verdict !== 'right') break;
+          fxPlayCorrect(); fxPlayCombo(S.streak);
           cancelPendingNext();
           var at0 = S.idx;
           pendingNext = setTimeout(function () {
@@ -1328,6 +1371,7 @@
         if (S.feedback === 'per' && S.mode !== 'recite' && TK.state().prefs.autoNext) {
           S.judged[q.id] = gradeNow(q); noteStreak(S.judged[q.id]); TK.render(); saveSession();
           if (S.judged[q.id].verdict !== 'right') break;
+          fxPlayCorrect(); fxPlayCombo(S.streak);
           cancelPendingNext();
           var at1 = S.idx;
           pendingNext = setTimeout(function () {
@@ -1705,6 +1749,7 @@
       saveSession();
       TK.render();
       TK.toast(msg, g.ok ? 'ok' : 'warn');
+      if (g.verdict === 'right') { fxPlayCorrect(); fxPlayCombo(S.streak); }
       /* 只有答对才自动下一题；答错 / 部分正确 / 未作答留在本题看解析 */
       if (g.verdict !== 'right') return;
       var at = S.idx;
