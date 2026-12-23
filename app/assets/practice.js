@@ -340,6 +340,7 @@
       tags: cfg.tags || [],
       limitMs: (cfg.limitMin || 0) * 60000,
       deadline: cfg.limitMin ? Date.now() + cfg.limitMin * 60000 : 0,
+      sheetOpen: TK.state().prefs.sheetOpen !== false,
       submitted: false, result: null
     };
     if (cfg.resume) {
@@ -429,6 +430,9 @@
     var showAns = judged || S.mode === 'recite';
     var total = S.questions.length;
     var doneN = S.questions.filter(answered).length;
+    var sheetOpen = S.sheetOpen !== false;
+    /* 考试模式（或「交卷后看答案」）：答题卡把没作答的格子标出来 */
+    var isExam = S.mode === 'exam' || S.feedback === 'end';
 
     var body = '';
     if (q.type === 'single' || q.type === 'multiple') {
@@ -502,7 +506,8 @@
       '<span class="muted">已答 ' + doneN + '</span>' +
       '<span class="meta-tools">' +
       '<button class="linkbtn" data-act="copyQ" title="复制题目（题干和选项）">复制题目</button>' +
-      '<button class="linkbtn" data-act="shareQ" title="分享这道题（含答案与解析）">分享</button>' +
+      '<button class="linkbtn" data-act="shareQ" title="分享这道题的卡片图">分享</button>' +
+      '<button class="linkbtn" data-act="toggleSheet" title="展开/折叠答题卡">答题卡' + (sheetOpen ? ' ▾' : ' ▸') + '</button>' +
       '</span></div>' +
       '<article class="qcard">' +
       '<div class="qstem qcopy" data-act="copyQ" title="点击复制题目">' + M(q.stem) + '</div>' +
@@ -515,11 +520,14 @@
       (last ? '<button class="btn pri" data-act="submit">交卷</button>'
         : '<button class="btn pri" data-act="next">下一题</button>') +
       '</div>' +
-      '<div class="navigator">' + S.questions.map(function (qq, i) {
-        var cls = 'dot' + (i === S.idx ? ' cur' : '') + (answered(qq) ? ' done' : '');
-        if (S.feedback === 'per' && S.judged[qq.id]) cls += S.judged[qq.id].ok ? ' ok' : ' bad';
-        return '<button class="' + cls + '" data-act="jump" data-i="' + i + '">' + (i + 1) + '</button>';
-      }).join('') + '</div>';
+      (sheetOpen
+        ? '<div class="navigator">' + S.questions.map(function (qq, i) {
+          var cls = 'dot' + (i === S.idx ? ' cur' : '') + (answered(qq) ? ' done' : '');
+          if (S.feedback === 'per' && S.judged[qq.id]) cls += S.judged[qq.id].ok ? ' ok' : ' bad';
+          else if (isExam && !answered(qq)) cls += ' unans';
+          return '<button class="' + cls + '" data-act="jump" data-i="' + i + '">' + (i + 1) + '</button>';
+        }).join('') + '</div>'
+        : '<button class="sheet-bar" data-act="toggleSheet">答题卡（已答 ' + doneN + ' / ' + total + '）▸ 点开</button>');
   };
 
   function leftText() {
@@ -582,13 +590,19 @@
       seed: S.seed || '', chapters: S.chapters || [], tags: S.tags || [], diffs: S.diffs || []
     });
     if (st.records.length > 500) st.records = st.records.slice(-500);
-    /* 错题本 */
+    /* 错题本：答错计次；答对累计连续答对次数，满 N 次移出错题本；没作答不进也不扣 */
     var w = st.wrong[S.bankId] = st.wrong[S.bankId] || {};
+    var clearN = st.prefs.wrongClearN == null ? 2 : Number(st.prefs.wrongClearN);
+    var movedOut = 0;
+    var nowMs = Date.now();
     details.forEach(function (d) {
-      if (d.g.verdict === 'right') delete w[d.q.id];
-      else if (d.g.verdict === 'empty') { /* 没作答不进错题本 */ }
-      else w[d.q.id] = { at: new Date().toISOString(), count: ((w[d.q.id] || {}).count || 0) + 1 };
+      if (d.g.verdict === 'empty') return;
+      var res = C.recordWrong(w, d.q.id, d.g.verdict === 'right', clearN, nowMs);
+      w = st.wrong[S.bankId] = res.w;
+      if (res.movedOut) movedOut++;
     });
+    S.result.movedOut = movedOut;
+    S.result.wrongClearN = clearN;
     TK.save(true);
     TK.render();
   }
@@ -624,6 +638,7 @@
       '<div class="res-meta"><span>共 ' + r.total + ' 题</span><span>对 ' + r.right + '</span>' +
       '<span>半对 ' + r.half + '</span><span>错 ' + r.wrong + '</span><span>用时 ' + C.fmtClock(r.usedMs) + '</span></div>' +
       (r.auto ? '<p class="hint">时间到自动交卷。</p>' : '') +
+      (r.movedOut ? '<p class="hint moved-out">错题本：有 ' + r.movedOut + ' 道题连续答对 ' + (r.wrongClearN || 2) + ' 次，已移出错题本。</p>' : '') +
       (S.seed ? '<p class="seed-line">种子 <code>' + esc(S.seed) + '</code>' +
         '<button class="btn sm ghost" data-act="copySeed">复制</button>' +
         '<button class="btn sm ghost" data-act="sameSeed">同种子再来一套</button></p>' : '') +
@@ -662,12 +677,37 @@
     ctx.arcTo(x, y, x + w, y, rr);
     ctx.closePath();
   }
+  /* 评价图配色：深色（默认）/ 浅色。ep(色值) 在浅色下换成对应浅色，未列出的一律保持原色 */
+  var EP = {};
+  function ep(c) { return EP[c] || c; }
+  function evalPalette(skin) {
+    if (skin !== 'light') return {};
+    return {
+      '#0c1426': '#f6f8fc', '#111d34': '#eef3fb', '#0a1120': '#e6edf8',
+      'rgba(56,189,248,0.16)': 'rgba(14,165,233,0.12)',
+      'rgba(0,0,0,0)': 'rgba(255,255,255,0)',
+      '#f8fafc': '#0f172a', '#f1f5f9': '#1e293b',
+      'rgba(255,255,255,0.055)': 'rgba(255,255,255,0.92)',
+      'rgba(255,255,255,0.10)': 'rgba(15,23,42,0.10)',
+      'rgba(255,255,255,0.08)': 'rgba(15,23,42,0.08)',
+      'rgba(255,255,255,0.09)': 'rgba(15,23,42,0.09)',
+      'rgba(226,232,240,0.55)': 'rgba(15,23,42,0.60)',
+      'rgba(226,232,240,0.72)': 'rgba(15,23,42,0.78)',
+      'rgba(226,232,240,0.52)': 'rgba(15,23,42,0.58)',
+      'rgba(226,232,240,0.50)': 'rgba(15,23,42,0.56)',
+      'rgba(226,232,240,0.42)': 'rgba(15,23,42,0.48)',
+      'rgba(226,232,240,0.45)': 'rgba(15,23,42,0.50)',
+      'rgba(226,232,240,0.35)': 'rgba(15,23,42,0.40)',
+      'rgba(226,232,240,0.62)': 'rgba(15,23,42,0.68)',
+      '#86efac': '#16a34a', '#fda4af': '#e11d48', '#fb7185': '#e11d48', '#34d399': '#059669'
+    };
+  }
   function evalCard(ctx, x, y, w, h, r) {
     evalRound(ctx, x, y, w, h, r);
-    ctx.fillStyle = 'rgba(255,255,255,0.055)';
+    ctx.fillStyle = ep('rgba(255,255,255,0.055)');
     ctx.fill();
     ctx.lineWidth = 1;
-    ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+    ctx.strokeStyle = ep('rgba(255,255,255,0.10)');
     ctx.stroke();
   }
   function evalFit(ctx, text, maxW) {
@@ -695,7 +735,8 @@
     return y + lines.length * lineH;
   }
 
-  function drawEval(cv, r, bankName, scale) {
+  function drawEval(cv, r, bankName, scale, skin) {
+    EP = evalPalette(skin);
     var ev = C.evalStats(r);
     var sc = scale || 1;
     cv.width = Math.round(EVAL_W * sc); cv.height = Math.round(EVAL_H * sc);
@@ -706,24 +747,24 @@
 
     /* 背景与光晕 */
     var bg = ctx.createLinearGradient(0, 0, EVAL_W, EVAL_H);
-    bg.addColorStop(0, '#0c1426');
-    bg.addColorStop(0.55, '#111d34');
-    bg.addColorStop(1, '#0a1120');
+    bg.addColorStop(0, ep('#0c1426'));
+    bg.addColorStop(0.55, ep('#111d34'));
+    bg.addColorStop(1, ep('#0a1120'));
     ctx.fillStyle = bg; ctx.fillRect(0, 0, EVAL_W, EVAL_H);
     var glow1 = ctx.createRadialGradient(110, 90, 0, 110, 90, 460);
-    glow1.addColorStop(0, evalHexA(ev.color, 0.30)); glow1.addColorStop(1, 'rgba(0,0,0,0)');
+    glow1.addColorStop(0, evalHexA(ev.color, 0.30)); glow1.addColorStop(1, ep('rgba(0,0,0,0)'));
     ctx.fillStyle = glow1; ctx.fillRect(0, 0, EVAL_W, EVAL_H);
     var glow2 = ctx.createRadialGradient(EVAL_W - 80, EVAL_H - 60, 0, EVAL_W - 80, EVAL_H - 60, 420);
-    glow2.addColorStop(0, 'rgba(56,189,248,0.16)'); glow2.addColorStop(1, 'rgba(0,0,0,0)');
+    glow2.addColorStop(0, ep('rgba(56,189,248,0.16)')); glow2.addColorStop(1, ep('rgba(0,0,0,0)'));
     ctx.fillStyle = glow2; ctx.fillRect(0, 0, EVAL_W, EVAL_H);
 
     /* 顶栏 */
     var now = new Date();
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#f8fafc'; ctx.font = '700 26px ' + EVAL_FONT;
+    ctx.fillStyle = ep('#f8fafc'); ctx.font = '700 26px ' + EVAL_FONT;
     ctx.fillText('刷题宝典 · 练习报告', 40, 68);
     ctx.textAlign = 'right';
-    ctx.fillStyle = 'rgba(226,232,240,0.55)'; ctx.font = '400 14px ' + EVAL_MONO;
+    ctx.fillStyle = ep('rgba(226,232,240,0.55)'); ctx.font = '400 14px ' + EVAL_MONO;
     ctx.fillText(now.getFullYear() + '-' + p2(now.getMonth() + 1) + '-' + p2(now.getDate()) + ' ' +
       p2(now.getHours()) + ':' + p2(now.getMinutes()), EVAL_W - 40, 66);
 
@@ -742,41 +783,41 @@
 
     var tx = gx + 226;
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#f8fafc'; ctx.font = '700 30px ' + EVAL_FONT;
+    ctx.fillStyle = ep('#f8fafc'); ctx.font = '700 30px ' + EVAL_FONT;
     ctx.fillText(ev.name, tx, gy + 62);
-    ctx.fillStyle = 'rgba(226,232,240,0.72)'; ctx.font = '600 17px ' + EVAL_FONT;
+    ctx.fillStyle = ep('rgba(226,232,240,0.72)'); ctx.font = '600 17px ' + EVAL_FONT;
     ctx.fillText('得分 ' + round2(ev.score) + ' / ' + round2(ev.max) + '   ·   得分率 ' + ev.rate + '%', tx, gy + 100);
-    ctx.fillStyle = 'rgba(226,232,240,0.52)'; ctx.font = '400 14.5px ' + EVAL_FONT;
+    ctx.fillStyle = ep('rgba(226,232,240,0.52)'); ctx.font = '400 14.5px ' + EVAL_FONT;
     evalWrapText(ctx, ev.tip, tx, gy + 134, gw - 226 - 30, 22, 2);
 
     /* 四格统计条 */
     var sx = 40, sy = 346, sw = 680, sh = 66;
     evalCard(ctx, sx, sy, sw, sh, 18);
     var pills = [
-      ['题数', String(ev.total), '#f8fafc'],
-      ['答对', String(ev.right), '#86efac'],
-      ['错题', String(ev.wrong), ev.wrong > 0 ? '#fda4af' : '#f8fafc'],
-      ['用时', C.fmtClock(r.usedMs), '#f8fafc']
+      ['题数', String(ev.total), ep('#f8fafc')],
+      ['答对', String(ev.right), ep('#86efac')],
+      ['错题', String(ev.wrong), ev.wrong > 0 ? ep('#fda4af') : ep('#f8fafc')],
+      ['用时', C.fmtClock(r.usedMs), ep('#f8fafc')]
     ];
     pills.forEach(function (p, i) {
       var cx = sx + sw * (i + 0.5) / 4;
       ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(226,232,240,0.50)'; ctx.font = '400 12.5px ' + EVAL_FONT;
+      ctx.fillStyle = ep('rgba(226,232,240,0.50)'); ctx.font = '400 12.5px ' + EVAL_FONT;
       ctx.fillText(p[0], cx, sy + 25);
       ctx.fillStyle = p[2]; ctx.font = '700 20px ' + EVAL_MONO;
       ctx.fillText(p[1], cx, sy + 52);
       if (i > 0) {
-        ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1;
+        ctx.strokeStyle = ep('rgba(255,255,255,0.08)'); ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(sx + sw * i / 4, sy + 16); ctx.lineTo(sx + sw * i / 4, sy + sh - 16); ctx.stroke();
       }
     });
 
     /* 各题型得分 */
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#f8fafc'; ctx.font = '700 18px ' + EVAL_FONT;
+    ctx.fillStyle = ep('#f8fafc'); ctx.font = '700 18px ' + EVAL_FONT;
     ctx.fillText('各题型得分', 42, 452);
     ctx.textAlign = 'right';
-    ctx.fillStyle = 'rgba(226,232,240,0.42)'; ctx.font = '400 13px ' + EVAL_FONT;
+    ctx.fillStyle = ep('rgba(226,232,240,0.42)'); ctx.font = '400 13px ' + EVAL_FONT;
     ctx.fillText('按题型看拿分与答对率', EVAL_W - 42, 451);
     var cellW = (680 - 16) / 2, cellH = 122;
     ev.types.forEach(function (t, i) {
@@ -787,29 +828,29 @@
       evalRound(ctx, cx0, cy0 + 18, 5, cellH - 36, 2.5);
       ctx.fillStyle = color; ctx.fill();
       ctx.textAlign = 'left';
-      ctx.fillStyle = '#f8fafc'; ctx.font = '700 18px ' + EVAL_FONT;
+      ctx.fillStyle = ep('#f8fafc'); ctx.font = '700 18px ' + EVAL_FONT;
       ctx.fillText(t.label, cx0 + 20, cy0 + 34);
       ctx.textAlign = 'right';
-      ctx.fillStyle = 'rgba(226,232,240,0.50)'; ctx.font = '400 13px ' + EVAL_FONT;
+      ctx.fillStyle = ep('rgba(226,232,240,0.50)'); ctx.font = '400 13px ' + EVAL_FONT;
       ctx.fillText(t.n ? '答对 ' + t.right + ' / ' + t.n : '本次未考', cx0 + cellW - 18, cy0 + 33);
       ctx.textAlign = 'left';
       if (t.n) {
-        ctx.fillStyle = '#f8fafc'; ctx.font = '700 32px ' + EVAL_MONO;
+        ctx.fillStyle = ep('#f8fafc'); ctx.font = '700 32px ' + EVAL_MONO;
         var scText = round2(t.score) + '';
         ctx.fillText(scText, cx0 + 20, cy0 + 80);
         var wSc = ctx.measureText(scText).width;
-        ctx.fillStyle = 'rgba(226,232,240,0.45)'; ctx.font = '500 15px ' + EVAL_MONO;
+        ctx.fillStyle = ep('rgba(226,232,240,0.45)'); ctx.font = '500 15px ' + EVAL_MONO;
         ctx.fillText(' / ' + round2(t.max) + ' 分', cx0 + 20 + wSc, cy0 + 80);
         ctx.textAlign = 'right';
-        ctx.fillStyle = 'rgba(226,232,240,0.55)'; ctx.font = '500 12.5px ' + EVAL_MONO;
+        ctx.fillStyle = ep('rgba(226,232,240,0.55)'); ctx.font = '500 12.5px ' + EVAL_MONO;
         ctx.fillText('得分率 ' + t.rate + '%', cx0 + cellW - 18, cy0 + 80);
         ctx.textAlign = 'left';
       } else {
-        ctx.fillStyle = 'rgba(226,232,240,0.35)'; ctx.font = '600 22px ' + EVAL_FONT;
+        ctx.fillStyle = ep('rgba(226,232,240,0.35)'); ctx.font = '600 22px ' + EVAL_FONT;
         ctx.fillText('未考 · 0 分', cx0 + 20, cy0 + 77);
       }
       var bx = cx0 + 20, by = cy0 + 96, bw = cellW - 38, bh = 8;
-      evalRound(ctx, bx, by, bw, bh, 4); ctx.fillStyle = 'rgba(255,255,255,0.09)'; ctx.fill();
+      evalRound(ctx, bx, by, bw, bh, 4); ctx.fillStyle = ep('rgba(255,255,255,0.09)'); ctx.fill();
       if (t.n && t.rate > 0) {
         evalRound(ctx, bx, by, Math.max(bh, bw * Math.min(1, t.rate / 100)), bh, 4);
         ctx.fillStyle = color; ctx.fill();
@@ -820,28 +861,28 @@
     var wx = 40, wy = 750, ww = 680, wh = 276;
     evalCard(ctx, wx, wy, ww, wh, 24);
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#f8fafc'; ctx.font = '700 18px ' + EVAL_FONT;
+    ctx.fillStyle = ep('#f8fafc'); ctx.font = '700 18px ' + EVAL_FONT;
     ctx.fillText('错题占比', wx + 28, wy + 40);
 
     var dcx = wx + 138, dcy = wy + 156, dr = 66, dlw = 22;
     ctx.lineWidth = dlw;
-    ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+    ctx.strokeStyle = ep('rgba(255,255,255,0.09)');
     ctx.beginPath(); ctx.arc(dcx, dcy, dr, 0, Math.PI * 2); ctx.stroke();
     var a0 = -Math.PI / 2;
     var wa = Math.PI * 2 * (ev.wrongPct / 100);
     if (ev.wrong > 0 && wa > 0) {
-      ctx.strokeStyle = '#fb7185';
+      ctx.strokeStyle = ep('#fb7185');
       ctx.beginPath(); ctx.arc(dcx, dcy, dr, a0, a0 + wa); ctx.stroke();
     }
     if (ev.right > 0) {
-      ctx.strokeStyle = '#34d399';
+      ctx.strokeStyle = ep('#34d399');
       ctx.beginPath(); ctx.arc(dcx, dcy, dr, a0 + wa, a0 + Math.PI * 2); ctx.stroke();
     }
     ctx.save();
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#f8fafc'; ctx.font = '700 30px ' + EVAL_MONO;
+    ctx.fillStyle = ep('#f8fafc'); ctx.font = '700 30px ' + EVAL_MONO;
     ctx.fillText(ev.wrongPct + '%', dcx, dcy + 3);
-    ctx.fillStyle = 'rgba(226,232,240,0.50)'; ctx.font = '400 12.5px ' + EVAL_FONT;
+    ctx.fillStyle = ep('rgba(226,232,240,0.50)'); ctx.font = '400 12.5px ' + EVAL_FONT;
     ctx.fillText('错题占比', dcx, dcy + 27);
     ctx.restore();
 
@@ -849,35 +890,35 @@
     var legend = function (y, color, text) {
       ctx.beginPath(); ctx.arc(lx2 + 6, y - 5, 6, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
       ctx.textAlign = 'left';
-      ctx.fillStyle = '#f1f5f9'; ctx.font = '600 16px ' + EVAL_FONT;
+      ctx.fillStyle = ep('#f1f5f9'); ctx.font = '600 16px ' + EVAL_FONT;
       ctx.fillText(text, lx2 + 22, y);
     };
-    legend(wy + 94, '#34d399', '答对 ' + ev.right + ' 题');
-    legend(wy + 132, '#fb7185', '错题 ' + ev.wrong + ' 题');
+    legend(wy + 94, ep('#34d399'), '答对 ' + ev.right + ' 题');
+    legend(wy + 132, ep('#fb7185'), '错题 ' + ev.wrong + ' 题');
     var extra = [];
     if (ev.half > 0) extra.push('半对 ' + ev.half);
     if (ev.empty > 0) extra.push('未答 ' + ev.empty);
     if (extra.length) {
       ctx.textAlign = 'left';
-      ctx.fillStyle = 'rgba(226,232,240,0.50)'; ctx.font = '400 13px ' + EVAL_FONT;
+      ctx.fillStyle = ep('rgba(226,232,240,0.50)'); ctx.font = '400 13px ' + EVAL_FONT;
       ctx.fillText('其中 ' + extra.join(' · '), lx2 + 22, wy + 160);
     }
     ctx.textAlign = 'left';
-    ctx.fillStyle = 'rgba(226,232,240,0.62)'; ctx.font = '400 14px ' + EVAL_FONT;
+    ctx.fillStyle = ep('rgba(226,232,240,0.62)'); ctx.font = '400 14px ' + EVAL_FONT;
     ctx.fillText('正确率 ' + (Math.round((100 - ev.wrongPct) * 10) / 10) + '% · 得分率 ' + ev.rate + '%', lx2, wy + 210);
 
     /* 底栏 */
-    ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1;
+    ctx.strokeStyle = ep('rgba(255,255,255,0.08)'); ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(40, 1058); ctx.lineTo(EVAL_W - 40, 1058); ctx.stroke();
     ctx.textAlign = 'left';
-    ctx.fillStyle = 'rgba(226,232,240,0.72)'; ctx.font = '600 15px ' + EVAL_FONT;
+    ctx.fillStyle = ep('rgba(226,232,240,0.72)'); ctx.font = '600 15px ' + EVAL_FONT;
     ctx.fillText(evalFit(ctx, '题库：' + String(bankName || ''), 440), 40, 1094);
-    ctx.fillStyle = 'rgba(226,232,240,0.42)'; ctx.font = '400 13px ' + EVAL_FONT;
+    ctx.fillStyle = ep('rgba(226,232,240,0.42)'); ctx.font = '400 13px ' + EVAL_FONT;
     ctx.fillText('刷题宝典 · 四类题型 · 错题自动收进错题本', 40, 1122);
     ctx.textAlign = 'right';
     ctx.fillStyle = ev.color; ctx.font = '700 15px ' + EVAL_MONO;
     ctx.fillText('xxxgbrcxxx.github.io/tiku', EVAL_W - 40, 1094);
-    ctx.fillStyle = 'rgba(226,232,240,0.42)'; ctx.font = '400 13px ' + EVAL_FONT;
+    ctx.fillStyle = ep('rgba(226,232,240,0.42)'); ctx.font = '400 13px ' + EVAL_FONT;
     ctx.fillText('等级 S / A / B / C / D / E', EVAL_W - 40, 1122);
   }
 
@@ -885,16 +926,143 @@
     var d = new Date();
     return d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes());
   }
+  function evalSkin() {
+    return TK.state().prefs.evalSkin === 'light' ? 'light' : 'dark';
+  }
+  function evalHistory() {
+    return (TK.state().evalHist || []).filter(function (h) { return h && Number(h.total) > 0; });
+  }
+  /* 评价图历史（存进 localStorage 的 state.evalHist），用来画进步曲线 */
+  function saveEvalHistory() {
+    if (!S || !S.result) return;
+    var r = S.result, ev = C.evalStats(r);
+    var st = TK.state();
+    st.evalHist = st.evalHist || [];
+    st.evalHist.push({
+      at: Date.now(), bankId: S.bankId, bankName: S.bankName,
+      total: r.total, right: r.right, wrong: r.wrong, score: r.score, max: r.max,
+      rate: ev.rate, grade: ev.grade
+    });
+    if (st.evalHist.length > 60) st.evalHist = st.evalHist.slice(-60);
+    TK.save(true);
+    TK.toast('已存进评价图历史（共 ' + st.evalHist.length + ' 条）', 'ok');
+  }
+  function evalDate(ms) {
+    var d = new Date(Number(ms) || 0);
+    return (d.getMonth() + 1) + '-' + d.getDate() + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+  }
+  function drawHist(cv, list, scale) {
+    var W = 760, H = 430, sc = scale || 1;
+    cv.width = Math.round(W * sc); cv.height = Math.round(H * sc);
+    cv.style.width = '100%'; cv.style.height = 'auto';
+    var ctx = cv.getContext('2d');
+    ctx.setTransform(sc, 0, 0, sc, 0, 0);
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+    var bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#0c1426'); bg.addColorStop(1, '#0a1120');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#f8fafc'; ctx.font = '700 22px ' + EVAL_FONT;
+    ctx.fillText('进步曲线', 32, 44);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = 'rgba(226,232,240,0.55)'; ctx.font = '400 13px ' + EVAL_FONT;
+    ctx.fillText('共 ' + list.length + ' 次评价', W - 32, 42);
+    var x0 = 62, x1 = W - 36, y0 = 86, y1 = 344;
+    /* 网格 */
+    ctx.font = '400 12px ' + EVAL_MONO;
+    [0, 25, 50, 75, 100].forEach(function (v) {
+      var y = y1 - (y1 - y0) * v / 100;
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+      ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(226,232,240,0.45)';
+      ctx.fillText(v + '%', x0 - 8, y + 4);
+    });
+    var pt = function (i, v) {
+      var x = list.length === 1 ? (x0 + x1) / 2 : x0 + (x1 - x0) * i / (list.length - 1);
+      var y = y1 - (y1 - y0) * Math.max(0, Math.min(100, Number(v) || 0)) / 100;
+      return { x: x, y: y };
+    };
+    var series = [
+      { key: 'scoreRate', color: '#38bdf8', label: '得分率' },
+      { key: 'rate', color: '#34d399', label: '正确率' }
+    ];
+    series.forEach(function (s) {
+      ctx.strokeStyle = s.color; ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      list.forEach(function (h, i) {
+        var p = pt(i, s.key === 'scoreRate' ? h.rate : (h.total ? Math.round((Number(h.right) || 0) / h.total * 1000) / 10 : 0));
+        if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      });
+      ctx.stroke();
+      list.forEach(function (h, i) {
+        var p = pt(i, s.key === 'scoreRate' ? h.rate : (h.total ? Math.round((Number(h.right) || 0) / h.total * 1000) / 10 : 0));
+        ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+        ctx.fillStyle = s.color; ctx.fill();
+        ctx.strokeStyle = '#0c1426'; ctx.lineWidth = 1.5; ctx.stroke();
+      });
+    });
+    /* 最后一个点标数值 */
+    var last = list[list.length - 1];
+    var lp = pt(list.length - 1, last.rate);
+    ctx.textAlign = 'left'; ctx.fillStyle = '#38bdf8'; ctx.font = '700 14px ' + EVAL_MONO;
+    var lx = Math.min(lp.x + 10, x1 - 74);
+    ctx.fillText(round2(last.rate) + '%', lp.x > x1 - 95 ? Math.max(x0, lp.x - 70) : lx, Math.max(y0 + 10, lp.y - 10));
+    /* 横轴日期：只标首、中、尾，避免挤 */
+    ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(226,232,240,0.50)'; ctx.font = '400 11.5px ' + EVAL_FONT;
+    var shown = {};
+    [0, list.length - 1, Math.floor((list.length - 1) / 2)].forEach(function (i) {
+      if (shown[i]) return; shown[i] = 1;
+      var p = pt(i, 0);
+      ctx.fillText(evalDate(list[i].at), Math.max(x0 + 30, Math.min(x1 - 30, p.x)), y1 + 22);
+    });
+    /* 底部：图例 + 首末对比 */
+    var firstRate = Number(list[0].rate) || 0;
+    var diff = Math.round((Number(last.rate) - firstRate) * 10) / 10;
+    ctx.textAlign = 'left'; ctx.font = '600 14px ' + EVAL_FONT;
+    ctx.fillStyle = '#38bdf8'; ctx.fillRect(32, 388, 14, 4);
+    ctx.fillText('得分率', 52, 394);
+    ctx.fillStyle = '#34d399'; ctx.fillRect(122, 388, 14, 4);
+    ctx.fillText('正确率', 142, 394);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = diff >= 0 ? '#86efac' : '#fda4af'; ctx.font = '700 14px ' + EVAL_FONT;
+    ctx.fillText('首次 ' + round2(firstRate) + '% → 最近 ' + round2(last.rate) + '%（' + (diff >= 0 ? '+' : '') + diff + '%）', W - 32, 394);
+  }
+  function openEvalHistory() {
+    var hist = evalHistory();
+    var rows = hist.slice().reverse().map(function (h, i) {
+      var acc = h.total ? Math.round((Number(h.right) || 0) / h.total * 1000) / 10 : 0;
+      return '<li><span>' + esc(evalDate(h.at)) + '</span><span class="hl-bank">' + esc(h.bankName || '') + '</span>' +
+        '<span>得分率 ' + round2(h.rate) + '%</span><span>正确率 ' + acc + '%</span><span class="hl-grade">' + esc(h.grade || '') + '</span></li>';
+    }).join('');
+    TK.modal('进步曲线',
+      hist.length
+        ? '<div class="eval-preview hist-preview"><canvas id="evalHistCv" aria-label="进步曲线"></canvas></div>' +
+          '<p class="hint">蓝色是得分率、绿色是正确率；每次在评价图弹窗里点「存进历史」就多一个点（最多留 60 条）。</p>' +
+          '<ul class="hist-list">' + rows + '</ul>'
+        : '<p class="hint">还没有历史记录。练习后打开评价图，点「存进历史」，这里就会画出进步曲线。</p>',
+      (hist.length ? '<button class="btn ghost" data-act="evalHistClear">清空历史</button>' : '') +
+      '<button class="btn pri" data-act="closeModal">关闭</button>');
+    var cv = document.getElementById('evalHistCv');
+    if (cv) drawHist(cv, hist, 2);
+  }
+  var evalBlobUrl = null;
   function openEvalImage() {
     if (!S || !S.result) return;
+    var skin = evalSkin();
     var cv = document.createElement('canvas');
-    drawEval(cv, S.result, S.bankName, 2);
+    drawEval(cv, S.result, S.bankName, 2, skin);
     var ev = C.evalStats(S.result);
     var show = function (src) {
+      if (evalBlobUrl && evalBlobUrl !== src) { try { URL.revokeObjectURL(evalBlobUrl); } catch (e) { /* 忽略 */ } }
+      evalBlobUrl = src;
       TK.modal('评价图',
         '<div class="eval-preview"><img src="' + src + '" alt="练习评价图：评级 ' + ev.grade + '，得分率 ' + ev.rate + '%"></div>' +
-        '<p class="hint">图片已经画好：等级 ' + ev.grade + ' · ' + ev.name + '，四类题型得分和错题占比都在图里。保存后可发给同学或发到群里。</p>',
+        '<div class="eval-skin"><span class="hint">皮肤</span>' +
+        '<button class="btn sm' + (skin === 'dark' ? ' pri' : '') + '" data-act="evalSkin" data-v="dark">深色</button>' +
+        '<button class="btn sm' + (skin === 'light' ? ' pri' : '') + '" data-act="evalSkin" data-v="light">浅色</button></div>' +
+        '<p class="hint">等级 ' + ev.grade + ' · ' + ev.name + '，四类题型得分和错题占比都在图里。点「存进历史」后可以在「历史对比」里看进步曲线。</p>',
         '<button class="btn ghost" data-act="closeModal">关闭</button>' +
+        '<button class="btn" data-act="evalHistOpen">历史对比</button>' +
+        '<button class="btn" data-act="evalSaveHist">存进历史</button>' +
         '<button class="btn pri" data-act="saveEval">保存图片</button>');
     };
     try {
@@ -910,7 +1078,7 @@
     var ev = C.evalStats(S.result);
     var name = '刷题宝典-评价图-' + ev.grade + '-' + evalStamp() + '.png';
     var cv = document.createElement('canvas');
-    drawEval(cv, S.result, S.bankName, 2);
+    drawEval(cv, S.result, S.bankName, 2, evalSkin());
     var done = function (blob) {
       if (blob) TK.download(name, blob); else TK.toast('图片生成失败', 'err');
     };
@@ -1140,9 +1308,23 @@
         cancelPendingNext();
         if (S) { S.idx = Number(t.getAttribute('data-i')) || 0; TK.render(); saveSession(); }
         break;
-      case 'submit':
+      case 'submit': {
         cancelPendingNext();
-        TK.confirmBox('交卷', '还有 ' + (S.questions.length - S.questions.filter(answered).length) + ' 题没作答，交卷后不能再改。', '交卷', function () { submitAll(false); });
+        var missing = [];
+        S.questions.forEach(function (qq, k) { if (!answered(qq)) missing.push(k + 1); });
+        var mText = missing.length
+          ? '还有 ' + missing.length + ' 题没作答（第 ' + missing.slice(0, 24).join('、') + (missing.length > 24 ? ' 等' : '') + ' 题），交卷后不能再改。'
+          : '全部题目都作答了，交卷后不能再改。';
+        TK.confirmBox('交卷', mText, '交卷', function () { submitAll(false); });
+        break;
+      }
+      case 'toggleSheet':
+        if (!S) break;
+        S.sheetOpen = S.sheetOpen === false;
+        var stg = TK.state();
+        stg.prefs.sheetOpen = S.sheetOpen;
+        TK.save();
+        TK.render();
         break;
       case 'copyQ': {
         var qc = q || findResultQ(t.getAttribute('data-qid'));
@@ -1235,6 +1417,39 @@
         break;
       case 'saveEval':
         saveEvalImage();
+        break;
+      case 'evalSkin': {
+        var stk = TK.state();
+        stk.prefs.evalSkin = t.getAttribute('data-v') === 'light' ? 'light' : 'dark';
+        TK.save(true);
+        openEvalImage();
+        break;
+      }
+      case 'evalSaveHist':
+        saveEvalHistory();
+        break;
+      case 'evalHistOpen':
+        openEvalHistory();
+        break;
+      case 'evalHistClear':
+        TK.confirmBox('清空历史', '清空后进步曲线就没了，已保存到相册的图片不受影响。', '清空', function () {
+          TK.state().evalHist = [];
+          TK.save(true);
+          openEvalHistory();
+          TK.toast('历史已清空');
+        });
+        break;
+      case 'shareSave':
+        saveShareImage();
+        break;
+      case 'shareCopyImg':
+        copyShareImage();
+        break;
+      case 'shareSys':
+        sysShareImage();
+        break;
+      case 'shareCopyText':
+        TK.copyText(shareLastText || '', '分享文案已复制，粘贴发给同学吧');
         break;
       /* 编辑器 */
       case 'edAdd':
@@ -1346,9 +1561,13 @@
           var a = curAns(q);
           if (q.type === 'single') a.keys = [key];
           else { var i = a.keys.indexOf(key); if (i >= 0) a.keys.splice(i, 1); else a.keys.push(key); }
-          TK.render();
+          TK.render(); saveSession();
         })();
       }
+    } else if ((e.key === '1' || e.key === '2' || e.key === 't' || e.key === 'T' || e.key === 'f' || e.key === 'F') && q.type === 'judge') {
+      e.preventDefault();
+      curAns(q).judge = (e.key === '1' || e.key === 't' || e.key === 'T') ? 'T' : 'F';
+      TK.render(); saveSession();
     } else if (e.key === 'ArrowRight') { cancelPendingNext(); nextQ(); }
     else if (e.key === 'ArrowLeft' && S.idx > 0) { cancelPendingNext(); S.idx--; TK.render(); saveSession(); }
     else if (e.key === 'Enter') flowNext();
@@ -1398,18 +1617,188 @@
     if (!q) return;
     TK.copyText(C.questionText(q), '题目已复制');
   }
+  /* ---------------- 分享卡片图（题干 + 选项 + 二维码） ---------------- */
+
+  var SITE_URL = 'https://xxxgbrcxxx.github.io/tiku/';
+  var shareBlob = null;
+  var shareLastText = '';
+  var SHARE_W = 760;
+
+  function wrapLines(ctx, text, maxW) {
+    var s = String(text || '');
+    var lines = [], line = '';
+    for (var i = 0; i < s.length; i++) {
+      var ch = s[i];
+      if (ch === '\n') { lines.push(line); line = ''; continue; }
+      if (ctx.measureText(line + ch).width > maxW && line) { lines.push(line); line = ch; }
+      else line += ch;
+    }
+    if (line || !lines.length) lines.push(line);
+    return lines;
+  }
+
+  function drawQr(ctx, text, x, y, size) {
+    var mtx = C.qrMatrix(text);
+    if (!mtx) return;
+    var n = mtx.length, cell = size / (n + 8), off = 4;
+    ctx.fillStyle = '#ffffff';
+    evalRound(ctx, x, y, size, size, 12); ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    var cs = cell + 0.35;
+    for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) {
+      if (mtx[r][c]) ctx.fillRect(x + (c + off) * cell, y + (r + off) * cell, cs, cs);
+    }
+  }
+
+  /* 画分享卡片（题干 + 选项 + 二维码，不带答案），返回 canvas，高度按内容算 */
+  function drawShareCard(q, bankName, idx, scale) {
+    var sc = scale || 2;
+    var pad = 40, maxW = SHARE_W - pad * 2;
+    var m = document.createElement('canvas').getContext('2d');
+    m.font = '700 25px ' + EVAL_FONT;
+    var stemLines = wrapLines(m, C.stripTex(String(q.stem || '')), maxW);
+    var opts = (q.options || []).map(function (o) {
+      m.font = '600 17px ' + EVAL_MONO;
+      var lead = String(o.key || '') + '. ';
+      var leadW = m.measureText(lead).width;
+      m.font = '400 20px ' + EVAL_FONT;
+      return { key: lead, keyW: leadW, lines: wrapLines(m, C.stripTex(String(o.text || '')), maxW - leadW) };
+    });
+    var used = 150 + stemLines.length * 38 + 6;
+    opts.forEach(function (o) { used += o.lines.length * 30 + 14; });
+    var footTop = Math.max(used + 16, 300);
+    var H = footTop + 230;
+    var cv = document.createElement('canvas');
+    cv.width = Math.round(SHARE_W * sc); cv.height = Math.round(H * sc);
+    var ctx = cv.getContext('2d');
+    ctx.setTransform(sc, 0, 0, sc, 0, 0);
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+    var bg = ctx.createLinearGradient(0, 0, SHARE_W, H);
+    bg.addColorStop(0, '#0c1426'); bg.addColorStop(0.6, '#111d34'); bg.addColorStop(1, '#0a1120');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, SHARE_W, H);
+    var glow = ctx.createRadialGradient(110, 80, 0, 110, 80, 420);
+    glow.addColorStop(0, 'rgba(56,189,248,0.18)'); glow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, SHARE_W, H);
+
+    ctx.fillStyle = '#f8fafc'; ctx.font = '700 26px ' + EVAL_FONT;
+    ctx.fillText('刷题宝典 · 题目分享', pad, 64);
+    ctx.fillStyle = 'rgba(226,232,240,0.60)'; ctx.font = '500 15px ' + EVAL_FONT;
+    var sub = (bankName || '') + (idx != null ? ' · 第 ' + (Number(idx) + 1) + ' 题' : '');
+    ctx.fillText(evalFit(ctx, sub, maxW - 110), pad, 94);
+    var tl = typeLabel(q.type);
+    ctx.font = '700 13px ' + EVAL_FONT;
+    var tw = ctx.measureText(tl).width + 22;
+    evalRound(ctx, SHARE_W - pad - tw, 74, tw, 26, 13);
+    ctx.fillStyle = evalHexA(TYPE_COLOR[q.type] || '#60a5fa', 0.22); ctx.fill();
+    ctx.fillStyle = TYPE_COLOR[q.type] || '#60a5fa';
+    ctx.textAlign = 'center'; ctx.fillText(tl, SHARE_W - pad - tw / 2, 92); ctx.textAlign = 'left';
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(pad, 116); ctx.lineTo(SHARE_W - pad, 116); ctx.stroke();
+
+    var yy = 150;
+    ctx.fillStyle = '#f8fafc'; ctx.font = '700 25px ' + EVAL_FONT;
+    stemLines.forEach(function (ln) { ctx.fillText(ln, pad, yy); yy += 38; });
+    yy += 6;
+    opts.forEach(function (o) {
+      ctx.fillStyle = '#7dd3fc'; ctx.font = '600 17px ' + EVAL_MONO;
+      ctx.fillText(o.key, pad, yy);
+      ctx.fillStyle = '#e2e8f0'; ctx.font = '400 20px ' + EVAL_FONT;
+      o.lines.forEach(function (ln, k) { ctx.fillText(ln, pad + o.keyW, yy + k * 30); });
+      yy += o.lines.length * 30 + 14;
+    });
+
+    /* 底栏：站点 + 二维码 */
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(pad, footTop); ctx.lineTo(SHARE_W - pad, footTop); ctx.stroke();
+    ctx.fillStyle = '#f8fafc'; ctx.font = '700 19px ' + EVAL_FONT;
+    ctx.fillText('扫码打开刷题宝典', pad, footTop + 58);
+    ctx.fillStyle = 'rgba(226,232,240,0.62)'; ctx.font = '400 14px ' + EVAL_FONT;
+    ctx.fillText('在线刷题 · 错题本 · 模拟考 · 题库导入', pad, footTop + 88);
+    ctx.fillStyle = '#7dd3fc'; ctx.font = '600 15px ' + EVAL_MONO;
+    ctx.fillText('xxxgbrcxxx.github.io/tiku', pad, footTop + 126);
+    ctx.fillStyle = 'rgba(226,232,240,0.45)'; ctx.font = '400 13px ' + EVAL_FONT;
+    ctx.fillText('—— 来自「刷题宝典」', pad, footTop + 156);
+    drawQr(ctx, SITE_URL, SHARE_W - pad - 152, footTop + 36, 152);
+    return cv;
+  }
+
   function shareQuestion(q, idx) {
     if (!q) return;
-    var txt = C.shareText(q, S ? S.bankName : '', idx);
+    var bankName = S ? S.bankName : '';
+    var txt = C.shareText(q, bankName, idx);
+    shareLastText = txt;
+    var cv = drawShareCard(q, bankName, idx, 2);
+    var show = function (src) {
+      TK.modal('分享卡片图',
+        '<div class="eval-preview share-preview"><img src="' + src + '" alt="题目分享卡片：题干、选项与二维码"></div>' +
+        '<p class="hint">卡片图只有题干和选项，答案不露出来；右下角二维码打开刷题宝典。可保存图片、一键复制图片，或走系统分享。</p>' +
+        '<details class="share-text"><summary>查看含答案的文字版</summary><pre>' + esc(txt) + '</pre></details>',
+        '<button class="btn ghost" data-act="closeModal">关闭</button>' +
+        '<button class="btn" data-act="shareCopyText">复制文字</button>' +
+        '<button class="btn" data-act="shareSys">系统分享</button>' +
+        '<button class="btn" data-act="shareCopyImg">复制图片</button>' +
+        '<button class="btn pri" data-act="shareSave">保存图片</button>');
+    };
+    try {
+      if (cv.toBlob) cv.toBlob(function (blob) { shareBlob = blob; show(blob ? URL.createObjectURL(blob) : cv.toDataURL('image/png')); }, 'image/png');
+      else { shareBlob = null; show(cv.toDataURL('image/png')); }
+    } catch (e) { shareBlob = null; show(cv.toDataURL('image/png')); }
+  }
+  function shareFileName() { return '刷题宝典-分享-' + evalStamp() + '.png'; }
+  function saveShareImage() {
+    if (shareBlob) { TK.download(shareFileName(), shareBlob); TK.toast('图片已保存'); return; }
+    TK.toast('图片生成失败', 'err');
+  }
+  function copyShareImage() {
+    if (!shareBlob) { TK.toast('图片生成失败', 'err'); return; }
+    if (navigator.clipboard && window.ClipboardItem) {
+      try {
+        navigator.clipboard.write([new ClipboardItem({ 'image/png': shareBlob })]).then(function () {
+          TK.toast('图片已复制到剪贴板，粘贴发给同学吧', 'ok');
+        }, function () { TK.toast('这个浏览器不让写图片剪贴板，请用「保存图片」或长按图片复制', 'warn'); });
+        return;
+      } catch (e) { /* 落到提示 */ }
+    }
+    TK.toast('这个浏览器不支持复制图片，请用「保存图片」或长按图片复制', 'warn');
+  }
+  function sysShareImage() {
+    var data = { title: '刷题宝典 · 题目分享', text: shareLastText || '' };
+    if (shareBlob && navigator.canShare) {
+      try {
+        var f = new File([shareBlob], shareFileName(), { type: 'image/png' });
+        if (navigator.canShare({ files: [f] })) data.files = [f];
+      } catch (e) { /* 退回纯文字分享 */ }
+    }
     if (navigator.share) {
-      navigator.share({ title: '刷题宝典 · 题目分享', text: txt }).catch(function (err) {
+      navigator.share(data).catch(function (err) {
         if (err && err.name === 'AbortError') return;
-        TK.copyText(txt, '分享文案已复制，粘贴发给同学吧');
+        TK.copyText(shareLastText || '', '系统分享失败，已复制分享文案');
       });
       return;
     }
-    TK.copyText(txt, '分享文案已复制，粘贴发给同学吧');
+    TK.copyText(shareLastText || '', '这个浏览器不支持系统分享，已复制分享文案');
   }
+
+  /* 左右滑动切题：横向划动超过 60px（且明显比纵向大）→ 左滑下一题、右滑上一题 */
+  var touchStart = null;
+  document.addEventListener('touchstart', function (e) {
+    if (TK.route().view !== 'practice' || !S || S.submitted || e.touches.length !== 1) { touchStart = null; return; }
+    if (/^(INPUT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) { touchStart = null; return; }
+    touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    if (!touchStart || !S || S.submitted || TK.route().view !== 'practice') { touchStart = null; return; }
+    var tp = e.changedTouches && e.changedTouches[0];
+    if (!tp) { touchStart = null; return; }
+    var dx = tp.clientX - touchStart.x, dy = tp.clientY - touchStart.y;
+    touchStart = null;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    cancelPendingNext();
+    if (dx < 0) {
+      if (S.idx < S.questions.length - 1) { S.idx++; TK.render(); saveSession(); }
+      else TK.toast('已经是最后一题');
+    } else if (S.idx > 0) { S.idx--; TK.render(); saveSession(); }
+  }, { passive: true });
 
   /* 离开练习页就停表（会话留着，回来还能继续） */
   TK.afterRender = function (r) {

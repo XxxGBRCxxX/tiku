@@ -952,6 +952,365 @@
     return { name: name || '粘贴导入的题库', questions: qs, warnings, counts: countTypes(qs) };
   }
 
+  /* 去重并报告重复数：同一道题（题干+题型+选项+答案完全相同）只留第一条 */
+  function dedupeReport(list) {
+    const seen = new Set();
+    const out = [];
+    let removed = 0;
+    (list || []).forEach((q) => {
+      const k = stemKey(q);
+      if (!k) { removed++; return; }
+      const full = questionKey(q);
+      if (seen.has(full)) { removed++; return; }
+      seen.add(full);
+      out.push(q);
+    });
+    return { list: out, removed: removed };
+  }
+
+  /* ---------------- CSV / TSV 批量导入 ---------------- */
+
+  function parseCSVRows(text) {
+    const raw = str(text).replace(/^\uFEFF/, '');
+    const rows = [];
+    let row = [], cell = '', inQ = false;
+    for (let i = 0; i < raw.length; i++) {
+      const ch = raw[i];
+      if (inQ) {
+        if (ch === '"') {
+          if (raw[i + 1] === '"') { cell += '"'; i++; }
+          else inQ = false;
+        } else cell += ch;
+        continue;
+      }
+      if (ch === '"') { inQ = true; continue; }
+      if (ch === ',' || ch === '\t') { row.push(cell); cell = ''; continue; }
+      if (ch === '\n' || ch === '\r') {
+        if (ch === '\r' && raw[i + 1] === '\n') i++;
+        row.push(cell); cell = '';
+        if (row.some((c) => str(c).trim() !== '')) rows.push(row);
+        row = [];
+        continue;
+      }
+      cell += ch;
+    }
+    row.push(cell);
+    if (row.some((c) => str(c).trim() !== '')) rows.push(row);
+    return rows;
+  }
+
+  const CSV_TYPE = { '单选': 'single', '多选': 'multiple', '判断': 'judge', '填空': 'blank', '简答': 'short' };
+  const CSV_HEAD = {
+    type: /^(题型|类型|type)$/,
+    stem: /^(题干|题目|问题|stem|question)$/,
+    options: /^(选项|options?)$/,
+    answer: /^(答案|正确答案|answer)$/,
+    analysis: /^(解析|答案解析|analysis)$/,
+    score: /^(分值|分数|score)$/,
+    chapter: /^(章节|chapter)$/,
+    tags: /^(知识点|标签|tags?)$/
+  };
+
+  /* 一行 CSV → 一道题。列顺序：按表头映射；没表头时按 题型,题干,选项,答案[,解析[,分值[,章节[,知识点]]]] */
+  function csvQuestion(cells, map) {
+    const get = (k) => {
+      const i = map[k];
+      return i == null ? '' : str(cells[i]).trim();
+    };
+    const rawType = get('type');
+    let type = '';
+    Object.keys(CSV_TYPE).forEach((w) => { if (!type && rawType.indexOf(w) >= 0) type = CSV_TYPE[w]; });
+    const stem = disp(get('stem'));
+    if (!stem) return null;
+    const options = [];
+    const optText = get('options');
+    if (optText) {
+      const parts = optText.split(/\s*[|｜]\s*/).filter((x) => str(x).trim() !== '');
+      if (parts.length >= 2) {
+        parts.forEach((p, i) => {
+          const m = str(p).match(/^([A-H])\s*[.、．:：)）]\s*([\s\S]+)$/);
+          if (m) options.push({ key: m[1], text: disp(m[2]) });
+          else options.push({ key: String.fromCharCode(65 + i), text: disp(p) });
+        });
+      } else {
+        const inl = splitInlineOptions(optText);
+        if (inl) options.push.apply(options, inl.options);
+      }
+    }
+    if (!type) type = options.length ? 'single' : (/对|错|√|×|正确|错误/.test(get('answer')) && !options.length ? 'judge' : 'blank');
+    if (type === 'judge') options.length = 0;
+    let answer;
+    const ansRaw = get('answer');
+    if (type === 'judge') answer = [judgeValue(ansRaw)];
+    else if (type === 'blank') answer = ansRaw ? [ansRaw.split(/\s*[|｜;；]\s*/).filter(Boolean)] : [];
+    else answer = keysToLetters(splitKeys(ansRaw));
+    const q = { type, stem, options, answer };
+    const ana = disp(get('analysis'));
+    if (ana) q.analysis = ana;
+    const sc = Number(get('score'));
+    if (sc > 0) q.score = sc;
+    const ch = get('chapter');
+    if (ch) q.chapter = ch;
+    const tg = get('tags');
+    if (tg) q.tags = tg.split(/\s*[|｜,，;；]\s*/).filter(Boolean);
+    return normalizeQuestion(q, 0);
+  }
+
+  function parseCSV(text, name) {
+    const rows = parseCSVRows(text);
+    const warnings = [];
+    if (!rows.length) return { name: name || 'CSV 题库', questions: [], warnings: ['文件是空的'], counts: countTypes([]) };
+    let map = null;
+    if (rows[0].some((c) => Object.keys(CSV_HEAD).some((k) => CSV_HEAD[k].test(str(c).trim())))) {
+      map = {};
+      rows[0].forEach((c, i) => {
+        const t = str(c).trim();
+        Object.keys(CSV_HEAD).forEach((k) => { if (map[k] == null && CSV_HEAD[k].test(t)) map[k] = i; });
+      });
+      rows.shift();
+    } else {
+      map = { type: 0, stem: 1, options: 2, answer: 3, analysis: 4, score: 5, chapter: 6, tags: 7 };
+    }
+    if (map.stem == null) map.stem = map.type === 0 ? 1 : 0;
+    const qs = [];
+    let bad = 0;
+    rows.forEach((cells) => {
+      const q = csvQuestion(cells, map);
+      if (q) qs.push(q); else bad++;
+    });
+    if (bad) warnings.push(bad + ' 行没读到题干，已跳过');
+    const dd = dedupeReport(qs);
+    if (dd.removed) warnings.push('去掉了 ' + dd.removed + ' 道重复题');
+    if (!dd.list.length) warnings.push('没有识别出题目：确认表头包含「题干」「答案」，选项用 | 分隔或写 A. … B. …');
+    return { name: name || 'CSV 题库', questions: dd.list, warnings, counts: countTypes(dd.list) };
+  }
+
+  /* ---------------- 趋势 / 错题排序 ---------------- */
+
+  /* 最近 limit 次练习的正确率折线点：[{ at, rate(0-100, 答对/总题), scoreRate, right, total }] */
+  function trendPoints(records, limit) {
+    const list = (records || []).filter((r) => r && Number(r.total) > 0);
+    const tail = limit > 0 ? list.slice(-limit) : list;
+    return tail.map((r) => {
+      const total = Number(r.total) || 0;
+      const right = Number(r.right) || 0;
+      const max = Number(r.max) || 0;
+      return {
+        at: Number(r.at) || 0,
+        right, total,
+        rate: total ? Math.round(right / total * 1000) / 10 : 0,
+        scoreRate: max ? Math.round((Number(r.score) || 0) / max * 1000) / 10 : 0
+      };
+    });
+  }
+
+  /* 错题列表：按错误次数从多到少排，次数相同按最近错的时间从新到旧 */
+  function wrongList(wrong, bankId) {
+    const w = (wrong && wrong[bankId]) || {};
+    return Object.keys(w).map((id) => Object.assign({ id }, w[id]))
+      .sort((a, b) => (Number(b.count) || 0) - (Number(a.count) || 0) || (Number(b.at) || 0) - (Number(a.at) || 0));
+  }
+
+  /* 错题「连续答对 N 次移出错题本」：
+   *   record(w, qid, isRight, clearN, now) → { w: 新的错题表, movedOut: 是否移出, streak, count }
+   * 答错：count+1、streak 归零；答对：streak+1，达到 clearN（>0 才生效）就删掉这一条。 */
+  function recordWrong(wrong, qid, isRight, clearN, now) {
+    const w = Object.assign({}, wrong || {});
+    const cur = w[qid];
+    if (!cur) {
+      if (isRight) return { w, movedOut: false, streak: 0, count: 0 };
+      w[qid] = { at: now || Date.now(), count: 1, streak: 0 };
+      return { w, movedOut: false, streak: 0, count: 1 };
+    }
+    if (isRight) {
+      const streak = (Number(cur.streak) || 0) + 1;
+      const need = Math.max(0, Math.floor(Number(clearN) || 0));
+      if (need > 0 && streak >= need) {
+        delete w[qid];
+        return { w, movedOut: true, streak, count: Number(cur.count) || 0 };
+      }
+      w[qid] = Object.assign({}, cur, { streak, at: Number(cur.at) || now || Date.now() });
+      return { w, movedOut: false, streak, count: Number(cur.count) || 0 };
+    }
+    const count = (Number(cur.count) || 0) + 1;
+    w[qid] = Object.assign({}, cur, { count, streak: 0, at: now || Date.now() });
+    return { w, movedOut: false, streak: 0, count };
+  }
+
+  /* ---------------- 二维码（byte 模式，ECC M，版本 1–6，只给站点短链接用） ---------------- */
+
+  const QR_M = [
+    null,
+    { size: 21, total: 26, blocks: 1, dataPer: 16, ecPer: 10, align: [] },
+    { size: 25, total: 44, blocks: 1, dataPer: 28, ecPer: 16, align: [6, 18] },
+    { size: 29, total: 70, blocks: 1, dataPer: 44, ecPer: 26, align: [6, 22] },
+    { size: 33, total: 100, blocks: 2, dataPer: 32, ecPer: 18, align: [6, 26] },
+    { size: 37, total: 134, blocks: 2, dataPer: 43, ecPer: 24, align: [6, 30] },
+    { size: 41, total: 172, blocks: 4, dataPer: 27, ecPer: 16, align: [6, 34] }
+  ];
+
+  function qrGfMul(a, b) {
+    let p = 0;
+    for (let i = 7; i >= 0; i--) {
+      p = (p << 1) ^ ((p >>> 7) * 0x11d);
+      p ^= ((b >>> i) & 1) * a;
+    }
+    return p & 0xff;
+  }
+  function qrRsGen(degree) {
+    let poly = [1];
+    for (let i = 0; i < degree; i++) {
+      const next = new Array(poly.length + 1).fill(0);
+      for (let j = 0; j < poly.length; j++) {
+        next[j] ^= qrGfMul(poly[j], 1);
+        next[j + 1] ^= qrGfMul(poly[j], (function () {
+          let g = 1;
+          for (let k = 0; k < i; k++) g = qrGfMul(g, 2);
+          return g;
+        })());
+      }
+      poly = next;
+    }
+    return poly;
+  }
+  function qrRsRemainder(data, degree) {
+    const gen = qrRsGen(degree); /* gen[j] 对应 x^(degree-j)，gen[0] 恒为 1 */
+    const rem = new Array(degree).fill(0);
+    for (let i = 0; i < data.length; i++) {
+      const factor = data[i] ^ rem[0];
+      rem.shift();
+      rem.push(0);
+      for (let j = 1; j <= degree; j++) rem[j - 1] ^= qrGfMul(gen[j], factor);
+    }
+    return rem;
+  }
+  function qrUtf8(s) {
+    const out = [];
+    const t = String(s == null ? '' : s);
+    for (let i = 0; i < t.length; i++) {
+      let c = t.charCodeAt(i);
+      if (c >= 0xd800 && c <= 0xdbff && i + 1 < t.length) {
+        const c2 = t.charCodeAt(++i);
+        c = 0x10000 + ((c - 0xd800) << 10) + (c2 - 0xdc00);
+      }
+      if (c < 0x80) out.push(c);
+      else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));
+      else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+      else out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+    }
+    return out;
+  }
+  /* 返回布尔方阵（true=黑），不可用（太长/空）返回 null */
+  function qrMatrix(text) {
+    const bytes = qrUtf8(text);
+    if (!bytes.length) return null;
+    let ver = 0;
+    for (let v = 1; v <= 6; v++) {
+      const capBits = QR_M[v].blocks * QR_M[v].dataPer * 8;
+      const needBits = 4 + 8 + bytes.length * 8;
+      if (needBits <= capBits) { ver = v; break; }
+    }
+    if (!ver) return null;
+    const info = QR_M[ver], size = info.size;
+    const totalData = info.blocks * info.dataPer;
+    const bits = [];
+    const push = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+    push(4, 4); push(bytes.length, 8);
+    bytes.forEach((b) => push(b, 8));
+    const capBits = totalData * 8;
+    push(0, Math.min(4, capBits - bits.length));
+    while (bits.length % 8) bits.push(0);
+    const dataCw = [];
+    for (let i = 0; i < bits.length; i += 8) {
+      let b = 0;
+      for (let j = 0; j < 8; j++) b = (b << 1) | bits[i + j];
+      dataCw.push(b);
+    }
+    let pad = true;
+    while (dataCw.length < totalData) { dataCw.push(pad ? 0xec : 0x11); pad = !pad; }
+    const blocks = [], ecBlocks = [];
+    for (let b = 0; b < info.blocks; b++) {
+      const blk = dataCw.slice(b * info.dataPer, (b + 1) * info.dataPer);
+      blocks.push(blk);
+      ecBlocks.push(qrRsRemainder(blk, info.ecPer));
+    }
+    const finalCw = [];
+    for (let i = 0; i < info.dataPer; i++) for (let b = 0; b < info.blocks; b++) finalCw.push(blocks[b][i]);
+    for (let i = 0; i < info.ecPer; i++) for (let b = 0; b < info.blocks; b++) finalCw.push(ecBlocks[b][i]);
+    const totalBits = [];
+    finalCw.forEach((b) => { for (let i = 7; i >= 0; i--) totalBits.push((b >>> i) & 1); });
+
+    const mat = [], fn = [];
+    for (let y = 0; y < size; y++) {
+      mat.push(new Array(size).fill(false));
+      fn.push(new Array(size).fill(false));
+    }
+    const setFn = (x, y, dark) => {
+      if (x < 0 || y < 0 || x >= size || y >= size) return;
+      mat[y][x] = !!dark; fn[y][x] = true;
+    };
+    /* finders + separators */
+    const finder = (cx, cy) => {
+      for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+        const gx = cx + dx, gy = cy + dy;
+        if (gx < 0 || gy < 0 || gx >= size || gy >= size) continue;
+        const m = Math.max(Math.abs(dx), Math.abs(dy));
+        setFn(gx, gy, m !== 2 && m !== 4);
+      }
+    };
+    finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
+    /* timing */
+    for (let i = 0; i < size; i++) {
+      if (!fn[6][i]) setFn(i, 6, i % 2 === 0);
+      if (!fn[i][6]) setFn(6, i, i % 2 === 0);
+    }
+    /* alignment */
+    info.align.forEach((ay) => info.align.forEach((ax) => {
+      if (fn[ay][ax]) return;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        setFn(ax + dx, ay + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+      }
+    }));
+    /* dark module + reserve format */
+    setFn(8, size - 8, true);
+    for (let i = 0; i < 9; i++) { if (i !== 6) { setFn(i, 8, false); setFn(8, i, false); } }
+    for (let i = 0; i < 8; i++) {
+      setFn(size - 1 - i, 8, false);
+      setFn(8, size - 1 - i, false);
+    }
+    setFn(8, size - 8, true);
+    /* data modules, mask 0: (x+y)%2===0 */
+    let bi = 0;
+    for (let right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let vert = 0; vert < size; vert++) {
+        for (let j = 0; j < 2; j++) {
+          const x = right - j;
+          const upward = ((right + 1) & 2) === 0;
+          const y = upward ? size - 1 - vert : vert;
+          if (fn[y][x]) continue;
+          let dark = false;
+          if (bi < totalBits.length) { dark = totalBits[bi] === 1; bi++; }
+          if ((x + y) % 2 === 0) dark = !dark;
+          mat[y][x] = dark;
+        }
+      }
+    }
+    /* format bits: ECC M = 00, mask 0 */
+    const ecBits = 0, mask = 0;
+    const data = (ecBits << 3) | mask;
+    let d = data << 10;
+    for (let i = 14; i >= 10; i--) if ((d >>> i) & 1) d ^= 0x537 << (i - 10);
+    const fmt = ((data << 10) | d) ^ 0x5412;
+    const fbit = (i) => (fmt >>> i) & 1;
+    for (let i = 0; i <= 5; i++) setFn(8, i, fbit(i));
+    setFn(8, 7, fbit(6)); setFn(8, 8, fbit(7)); setFn(7, 8, fbit(8));
+    for (let i = 9; i < 15; i++) setFn(14 - i, 8, fbit(i));
+    for (let i = 0; i < 8; i++) setFn(size - 1 - i, 8, fbit(i));
+    for (let i = 8; i < 15; i++) setFn(8, size - 15 + i, fbit(i));
+    return mat;
+  }
+
   /* ---------------- JSON 文本 ---------------- */
 
   function parseJSONLoose(text) {
@@ -1353,6 +1712,7 @@
     stemKey, questionKey, dedupeByStem, allocate,
     uid, normalizeQuestion, normalizeBank, countTypes, diffCounts, mergeBank, updateBank,
     summarize, fmtDuration, fmtClock, EVAL_GRADES, evalGrade, evalStats, questionText, shareText,
+    dedupeReport, parseCSV, trendPoints, wrongList, recordWrong, qrMatrix,
     parseText, parseJSONLoose, bankFromJSON, toPlain,
     texHtml, mixHtml, stripTex
   };

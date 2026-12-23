@@ -93,8 +93,12 @@
         feedback: 'per',
         limitMin: 0,
         autoNext: false,
-        showScore: true
+        showScore: true,
+        wrongClearN: 2,
+        evalSkin: 'dark',
+        sheetOpen: true
       },
+      evalHist: [],
       lastBank: '',
       createdAt: nowISO()
     };
@@ -114,6 +118,7 @@
         s.records = Array.isArray(o.records) ? o.records : [];
         s.wrong = o.wrong && typeof o.wrong === 'object' ? o.wrong : {};
         s.fav = o.fav && typeof o.fav === 'object' ? o.fav : {};
+        s.evalHist = Array.isArray(o.evalHist) ? o.evalHist : [];
       } catch (e) {
         toast('本地数据损坏，已重置（原数据仍在浏览器里，可在设置里清空）', 'err');
       }
@@ -212,6 +217,14 @@
       window.TikuReader.mount();
       if (window.TikuReader.afterPaint) window.TikuReader.afterPaint();
     }
+    if (route.view === 'home' && focusBankSearch) {
+      var si = $('#bankSearch');
+      if (si) {
+        si.focus();
+        try { si.setSelectionRange(si.value.length, si.value.length); } catch (e) { /* type=search 在部分浏览器不支持 */ }
+      }
+      focusBankSearch = false;
+    }
     if (typeof TK.afterRender === 'function') TK.afterRender(route);
   }
 
@@ -275,14 +288,47 @@
       '</div></article>';
   }
 
-  function builtinCards() {
+  function builtinCards(q) {
     var all = window.TIKU_BUILTIN || {};
     var ids = Object.keys(all);
     if (!ids.length) return '';
     var has = {};
     state.banks.forEach(function (b) { has[normName(b.name)] = b.id; });
-    return ids.filter(function (id) { return !has[normName((all[id] || {}).name)]; })
-      .map(function (id) { return builtinCard(id, all[id]); }).join('');
+    return ids.filter(function (id) {
+      var raw = all[id] || {};
+      if (has[normName(raw.name)]) return false;
+      if (homeFilter.subject !== '' && String(raw.subject || '') !== homeFilter.subject) return false;
+      if (!q) return true;
+      var nb;
+      try { nb = builtinNormalized(id, raw); } catch (e) { nb = raw; }
+      var chs = ((nb.index && nb.index.chapters) || []).map(function (c) { return c.name; }).join(' ');
+      var hay = [raw.name, raw.subject, chs].join(' ').toLowerCase();
+      return hay.indexOf(q) >= 0;
+    }).map(function (id) { return builtinCard(id, all[id]); }).join('');
+  }
+
+  /* 首页搜索 / 学科筛选（只在内存里，不写进本地存储） */
+  var homeFilter = { q: '', subject: '' };
+  var focusBankSearch = false;
+
+  function bankHit(b, q) {
+    if (!q) return true;
+    var chs = ((b.index && b.index.chapters) || []).map(function (c) { return c.name; }).join(' ');
+    var hay = [b.name, b.subject, b.description, chs].join(' ').toLowerCase();
+    return hay.indexOf(q) >= 0;
+  }
+
+  function subjectBar() {
+    var subs = [];
+    state.banks.forEach(function (b) { var s = b.subject || ''; if (subs.indexOf(s) < 0) subs.push(s); });
+    if (subs.length < 2) return '';
+    var cnt = function (s) { return state.banks.filter(function (b) { return (b.subject || '') === s; }).length; };
+    return '<div class="chips subj-bar">' +
+      '<button class="chip-pick' + (homeFilter.subject === '' ? ' on' : '') + '" data-act="subjFilter" data-v="">全部<i>' + state.banks.length + '</i></button>' +
+      subs.map(function (s) {
+        return '<button class="chip-pick' + (homeFilter.subject === s ? ' on' : '') + '" data-act="subjFilter" data-v="' + esc(s) + '">' +
+          esc(s || '未分学科') + '<i>' + cnt(s) + '</i></button>';
+      }).join('') + '</div>';
   }
 
   /* 某个题库最近一次练习记录（按时间取最新一条） */
@@ -345,12 +391,39 @@
   /* ---------------- 视图：题库 ---------------- */
 
   VIEWS.home = function () {
-    var list = state.banks.slice().sort(function (a, b) {
+    var all = state.banks.slice().sort(function (a, b) {
       return String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''));
     });
-    var totalQ = list.reduce(function (a, b) { return a + b.questions.length; }, 0);
+    var q = normName(homeFilter.q);
+    var list = all.filter(function (b) {
+      if (homeFilter.subject !== '' && (b.subject || '') !== homeFilter.subject) return false;
+      return bankHit(b, q);
+    });
+    var totalQ = all.reduce(function (a, b) { return a + b.questions.length; }, 0);
     var wrongN = Object.keys(state.wrong).reduce(function (a, k) { return a + Object.keys(state.wrong[k] || {}).length; }, 0);
     var rec = C.summarize(state.records);
+    var groups = [];
+    var gmap = {};
+    list.forEach(function (b) {
+      var s = b.subject || '';
+      if (!gmap[s]) { gmap[s] = { name: s, items: [] }; groups.push(gmap[s]); }
+      gmap[s].items.push(b);
+    });
+    var listHtml = groups.map(function (g) {
+      return ((groups.length > 1 || g.name) ? '<div class="group-h"><b>' + esc(g.name || '未分学科') + '</b> <span class="chip muted">' + g.items.length + ' 份</span></div>' : '') +
+        g.items.map(bankCard).join('');
+    }).join('');
+    var biHtml = builtinCards(q);
+    var filtering = !!(q || homeFilter.subject);
+    var emptyHtml = filtering
+      ? emptyBox('没有匹配的题库，换个关键词或学科试试', '<div class="row"><button class="btn ghost sm" data-act="bankSearchClear">清空筛选</button></div>')
+      : emptyBox('还没有题库。点上面的「导入 / 新建题库」载入。');
+    var searchHtml = all.length
+      ? '<div class="bank-search">' +
+        '<input id="bankSearch" class="input" type="search" autocomplete="off" placeholder="搜索题库 / 学科 / 章节" value="' + esc(homeFilter.q) + '">' +
+        (homeFilter.q ? '<button class="x" data-act="bankSearchClear" title="清空搜索">×</button>' : '') +
+        '</div>' + subjectBar()
+      : '';
     return '' +
       '<div class="promo">' +
       '<a class="promo-a" href="' + LINKS.site + '" target="_blank" rel="noopener">项目主页</a>' +
@@ -364,14 +437,15 @@
       '</section>' +
       '<div class="quick">' +
       '<button class="btn pri block" data-act="import"><i class="i-ico">' + ICON.plus + '</i>导入 / 新建题库</button>' +
-      (list.length ? '<button class="btn block" data-act="tidy">整理题库</button>' : '') +
+      (all.length ? '<button class="btn block" data-act="tidy">整理题库</button>' : '') +
       '<button class="btn block" data-act="wrong">错题本 <b>' + wrongN + '</b></button>' +
       '<button class="btn block" data-act="stats">统计 · 平均 ' + (rec.sessions ? rec.avgScore : '—') + '</button>' +
       '</div>' +
-      '<div class="list">' + builtinCards() + list.map(bankCard).join('') + '</div>' +
-      (list.length || builtinCards() ? '' :
-        emptyBox('还没有题库。点上面的「导入 / 新建题库」载入。'));
-
+      searchHtml +
+      '<div class="list">' + biHtml + listHtml + '</div>' +
+      (!list.length && !biHtml
+        ? (all.length ? emptyHtml : emptyBox('还没有题库。点上面的「导入 / 新建题库」载入。'))
+        : '');
   };
 
   /* ---------------- 视图：导入 ---------------- */
@@ -381,7 +455,8 @@
       '<h2 class="page-title">导入 / 新建题库</h2>' +
       '<div class="card">' +
       '<h3>① 选文件</h3>' +
-      '<p class="hint">支持题库 JSON（本应用的格式，或学习通导出助手导出的 JSON）、纯文本 / Markdown。文件名会作为题库名。</p>' +
+      '<p class="hint">支持题库 JSON（本应用的格式，或学习通导出助手导出的 JSON）、纯文本 / Markdown、CSV / TSV 表格。文件名会作为题库名。</p>' +
+      '<p class="hint">CSV 表头（可缺省，有表头就按列名认）：题型,题干,选项,答案,解析,分值,章节,知识点；选项用 | 分隔或写 A. … B. …。导入时会自动去掉完全重复的题。</p>' +
       '<input type="file" id="fileIn" accept=".json,.txt,.md,.csv,.zip,.docx,application/json,text/plain" multiple>' +
       '<p class="hint">也可以整包导入：一个 zip 里放同名讲义（.md / .docx）加题库 .json，两个一起进。</p>' +
       '</div>' +
@@ -421,6 +496,11 @@
       if (!ids.length) return;
       var map = {};
       b.questions.forEach(function (q) { map[q.id] = q; });
+      if (kind === 'wrong') {
+        ids = C.wrongList(state.wrong, b.id)
+          .map(function (x) { return x.id; })
+          .filter(function (id) { return !!map[id]; });
+      }
       var qs = ids.map(function (id) { return map[id]; }).filter(Boolean);
       if (!qs.length) return;
       blocks.push('' +
@@ -436,12 +516,18 @@
           }).join('') + (pool.untagged ? '<span class="chip muted">未标 ' + pool.untagged + ' 题</span>' : '') + '</div>';
         })() +
         '<ul class="qbrief">' + qs.map(function (q) {
+          var wm = kind === 'wrong' ? (store[b.id] || {})[q.id] : null;
           return '<li><span class="chip t-' + q.type + '">' + C.TYPES[q.type].short + '</span>' +
             '<span class="t">' + C.mixHtml(C.stripTex(q.stem).slice(0, 48)) + '</span>' +
+            (wm ? '<span class="chip muted" title="累计答错 ' + (wm.count || 0) + ' 次，已连续答对 ' + (wm.streak || 0) + ' 次">错 ' + (wm.count || 0) + ' 次</span>' : '') +
             '<button class="x" data-act="poolDrop" data-kind="' + kind + '" data-bank="' + esc(b.id) + '" data-qid="' + esc(q.id) + '" title="移出">×</button></li>';
         }).join('') + '</ul></div>');
     });
-    return '<h2 class="page-title">' + (kind === 'wrong' ? '错题本' : '收藏夹') + '</h2>' +
+    var clearN = state.prefs.wrongClearN == null ? 2 : Number(state.prefs.wrongClearN);
+    var wrongHint = kind === 'wrong'
+      ? '<p class="hint">按错误次数从多到少排；同一道题连续答对 ' + clearN + ' 次会自动移出错题本' + (clearN > 0 ? '' : '（当前设为不移出）') + '，可在「设置」里改。</p>'
+      : '';
+    return '<h2 class="page-title">' + (kind === 'wrong' ? '错题本' : '收藏夹') + '</h2>' + wrongHint +
       (blocks.length ? blocks.join('') : emptyBox(kind === 'wrong' ? '还没有错题。练习中做错的题会自动进来。' : '还没有收藏。答题卡右上角的星标就是收藏。'));
   }
 
@@ -456,6 +542,37 @@
   };
 
   /* ---------------- 视图：统计 ---------------- */
+
+  /* 正确率趋势：答对率 / 得分率两条折线，纯内联 SVG */
+  function trendSvg(pts) {
+    if (pts.length < 2) return '<p class="hint">至少练两次才会出现趋势图（现在 ' + pts.length + ' 次）。</p>';
+    var W = 640, H = 200, padL = 34, padR = 14, padT = 12, padB = 24;
+    var iw = W - padL - padR, ih = H - padT - padB;
+    var x = function (i) { return padL + iw * i / (pts.length - 1); };
+    var y = function (v) { return padT + ih * (1 - Math.max(0, Math.min(100, v)) / 100); };
+    var line = function (key) {
+      return pts.map(function (p, i) { return (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(p[key]).toFixed(1); }).join(' ');
+    };
+    var dots = function (key, cls, name) {
+      return pts.map(function (p, i) {
+        return '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(p[key]).toFixed(1) + '" r="' + (pts.length > 24 ? 1.6 : 3) + '" class="' + cls + '">' +
+          '<title>第 ' + (i + 1) + ' 次 · ' + name + ' ' + p[key] + '%（对 ' + p.right + '/' + p.total + '）</title></circle>';
+      }).join('');
+    };
+    var grid = [0, 25, 50, 75, 100].map(function (v) {
+      return '<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + y(v) + '" y2="' + y(v) + '" class="tr-grid"/>' +
+        '<text x="' + (padL - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end" class="tr-lbl">' + v + '</text>';
+    }).join('');
+    return '<div class="trend">' +
+      '<div class="row between"><b>正确率趋势（最近 ' + pts.length + ' 次）</b>' +
+      '<span class="tr-legend"><i class="tr-dot tr-a"></i>答对率&nbsp;&nbsp;<i class="tr-dot tr-b"></i>得分率</span></div>' +
+      '<svg viewBox="0 0 ' + W + ' ' + H + '" class="trend-svg" role="img" aria-label="正确率趋势折线图">' +
+      grid +
+      '<path d="' + line('scoreRate') + '" class="tr-line tr-b"/>' +
+      '<path d="' + line('rate') + '" class="tr-line tr-a"/>' +
+      dots('scoreRate', 'tr-db', '得分率') + dots('rate', 'tr-da', '答对率') +
+      '</svg></div>';
+  }
 
   VIEWS.stats = function () {
     var rec = C.summarize(state.records);
@@ -481,6 +598,7 @@
       '<div class="kpi"><b>' + (rec.sessions ? rec.avgScore : '—') + '</b><span>平均分</span></div>' +
       '<div class="kpi"><b>' + (rec.sessions ? rec.avgRate + '%' : '—') + '</b><span>正确率</span></div>' +
       '</div>' +
+      '<div class="card">' + trendSvg(C.trendPoints(state.records, 30)) + '</div>' +
       '<div class="card"><div class="row between"><h3>按题库</h3><button class="btn ghost sm" data-act="clearRecords">清空记录</button></div>' +
       (rows ? '<div class="scroll"><table class="tbl"><thead><tr><th>题库</th><th>次数</th><th>题数</th><th>平均分</th><th>正确率</th><th>平均用时</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
         : '<p class="hint">还没有练习记录。</p>') + '</div>' +
@@ -517,6 +635,9 @@
       '<button class="seg' + (p.feedback === 'per' ? ' on' : '') + '" data-act="feedback" data-v="per">边做边判</button>' +
       '<button class="seg' + (p.feedback === 'end' ? ' on' : '') + '" data-act="feedback" data-v="end">交卷后判</button></div></div>' +
       '<div class="field"><label>答对自动下一题</label><label class="switch"><input type="checkbox" data-pref="autoNext"' + (p.autoNext ? ' checked' : '') + '><i></i></label></div>' +
+      '<div class="field"><label>错题本：同一题连续答对几次自动移出（0 = 不移出）</label>' +
+      '<input type="number" min="0" max="20" class="num" data-pref="wrongClearN" value="' + (p.wrongClearN == null ? 2 : p.wrongClearN) + '"></div>' +
+      '<div class="field"><label>答题卡默认展开（关掉后进入练习先折叠，点一下再展开）</label><label class="switch"><input type="checkbox" data-pref="sheetOpen"' + (p.sheetOpen !== false ? ' checked' : '') + '><i></i></label></div>' +
       '</div>' +
       '<div class="card"><h3>数据</h3>' +
       '<p class="hint">题库、记录、错题、收藏全在这台设备的浏览器里，不上传。</p>' +
@@ -646,6 +767,14 @@
       toast('题库格式不对：' + e.message, 'err');
       return null;
     }
+    /* 同一份题库里重复的题只留一条（题干+题型+选项+答案完全相同），并告诉用户去掉了多少 */
+    var dd = C.dedupeReport(bank.questions);
+    var dupN = dd.removed;
+    if (dupN) {
+      bank.questions = dd.list;
+      bank.counts = C.countTypes(bank.questions);
+      bank.index = C.buildIndex(bank.questions);
+    }
     if (!bank.questions.length) {
       toast('这份数据里没有题目', 'err');
       return null;
@@ -657,12 +786,12 @@
       ur.bank.id = same.id;
       ur.bank.createdAt = same.createdAt;
       addBank(ur.bank);
-      if (ur.added || ur.updated) toast('已更新「' + ur.bank.name + '」：新增 ' + ur.added + ' 题，更新 ' + ur.updated + ' 题' + (ur.kept ? '，保留本机 ' + ur.kept + ' 题' : ''));
-      else toast('「' + ur.bank.name + '」已是最新，共 ' + ur.total + ' 题');
+      if (ur.added || ur.updated) toast('已更新「' + ur.bank.name + '」：新增 ' + ur.added + ' 题，更新 ' + ur.updated + ' 题' + (ur.kept ? '，保留本机 ' + ur.kept + ' 题' : '') + (dupN ? '，去掉重复 ' + dupN + ' 题' : ''));
+      else toast('「' + ur.bank.name + '」已是最新，共 ' + ur.total + ' 题' + (dupN ? '（已去掉重复 ' + dupN + ' 题）' : ''));
       return ur.bank;
     }
     addBank(bank);
-    toast('已导入「' + bank.name + '」' + bank.questions.length + ' 题');
+    toast('已导入「' + bank.name + '」' + bank.questions.length + ' 题' + (dupN ? '（去掉重复 ' + dupN + ' 题）' : ''));
     return bank;
   }
 
@@ -710,6 +839,12 @@
           bank = parsed.questions.length ? importBank({ name: base, questions: parsed.questions }, base) : null;
           if (!bank) toast(file.name + '：' + e.message, 'err');
         }
+      } else if (/\.(csv|tsv)$/i.test(file.name)) {
+        var cr = C.parseCSV(text, base);
+        if (!cr.questions.length) { toast(file.name + '：' + (cr.warnings[0] || '没识别出题目'), 'err'); return; }
+        bank = importBank({ name: base, questions: cr.questions }, base);
+        if (cr.warnings.length) toast('CSV：' + cr.warnings.join('；'));
+        else toast('CSV 识别 ' + cr.questions.length + ' 题');
       } else {
         var t = C.parseText(text, base);
         if (!t.questions.length) { toast(file.name + '：' + (t.warnings[0] || '没识别出题目'), 'err'); return; }
@@ -753,6 +888,15 @@
       case 'stats': nav('stats'); break;
       case 'settings': nav('settings'); break;
       case 'closeModal': closeModal(); break;
+      case 'subjFilter':
+        homeFilter.subject = t.getAttribute('data-v') || '';
+        render();
+        break;
+      case 'bankSearchClear':
+        homeFilter.q = '';
+        homeFilter.subject = '';
+        render();
+        break;
       case 'loadBuiltin':
         (function () {
           var id = t.getAttribute('data-id');
@@ -1093,6 +1237,15 @@
       state.prefs[k] = t.type === 'checkbox' ? t.checked : Math.max(0, Number(t.value) || 0);
       save();
       return;
+    }
+  });
+
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t && t.id === 'bankSearch') {
+      homeFilter.q = t.value || '';
+      focusBankSearch = true;
+      render();
     }
   });
 
