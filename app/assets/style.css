@@ -752,3 +752,34 @@ sub { vertical-align: sub; }
   .rd-bar { gap: 4px; }
   .rd-bar .mini { padding: 4px 7px; font-size: 12px; }
 }
+
+/* ---------- 练习用时 / 复制 / 分享 / 更新徽章 / 等级 / 评价图 ---------- */
+.elapsed {
+  font: 600 12.5px/1 var(--mono); color: var(--fg-2);
+  background: var(--bg-3); padding: 5px 8px; border-radius: 8px; white-space: nowrap;
+}
+.qcopy, .res-copy { cursor: copy; }
+.qcopy:hover, .res-copy:hover { color: var(--brand); }
+.meta-tools { margin-left: auto; display: inline-flex; gap: 10px; align-items: center; }
+.linkbtn {
+  border: 0; background: transparent; color: var(--fg-3);
+  font: inherit; font-size: 12.5px; padding: 2px 0; cursor: pointer; white-space: nowrap;
+}
+.linkbtn:hover { color: var(--brand); }
+.tag.tag-upd {
+  border: 0; cursor: pointer; background: var(--ok-soft); color: var(--ok);
+  font-weight: 600; white-space: nowrap;
+}
+.bank-last { color: var(--fg-2); font-size: 12.5px; margin: -4px 0 10px; }
+.grade-badge {
+  display: inline-block; margin-left: 6px; padding: 1px 9px; border-radius: 999px;
+  border: 1px solid var(--gc, var(--brand)); color: var(--gc, var(--brand));
+  background: color-mix(in srgb, var(--gc, var(--brand)) 12%, transparent);
+  font-size: 12.5px; font-weight: 600; white-space: nowrap;
+}
+.res-top .res-tool { margin-left: 0; }
+.res-top .res-tool + .res-tool { margin-left: -2px; }
+.res-top .pts { margin-left: auto; }
+.eval-preview { margin: 4px 0 10px; }
+.eval-preview img { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); }
+.modal footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }

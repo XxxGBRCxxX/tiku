@@ -147,6 +147,31 @@
     b.index = C.buildIndex(b.questions);
   }
 
+  /* 内置题库原件（按名字找）：用来判断本机这份题库有没有新版可更新 */
+  var builtinSrcCache = {};
+  function builtinRawFor(b) {
+    var all = window.TIKU_BUILTIN || {};
+    var n = normName(b && b.name);
+    var ids = Object.keys(all);
+    for (var i = 0; i < ids.length; i++) {
+      if (normName((all[ids[i]] || {}).name) === n) return { id: ids[i], raw: all[ids[i]] };
+    }
+    return null;
+  }
+  function builtinNormalized(id, raw) {
+    if (!builtinSrcCache[id]) builtinSrcCache[id] = C.normalizeBank(raw, raw.name || id);
+    return builtinSrcCache[id];
+  }
+  /* 本机题库与同名内置题库比一比：有新增或改动才返回非空 */
+  function builtinUpdateOf(b) {
+    var hit = builtinRawFor(b);
+    if (!hit) return null;
+    var src = builtinNormalized(hit.id, hit.raw);
+    var r = C.updateBank(b, src);
+    if (!r.added && !r.updated) return null;
+    return { bi: hit.id, name: hit.raw.name, added: r.added, updated: r.updated };
+  }
+
   /* ---------------- 主题 / 字号 ---------------- */
 
   function applyTheme() {
@@ -260,14 +285,33 @@
       .map(function (id) { return builtinCard(id, all[id]); }).join('');
   }
 
+  /* 某个题库最近一次练习记录（按时间取最新一条） */
+  function lastRecordOf(bankId) {
+    var best = null;
+    (state.records || []).forEach(function (r) {
+      if (!r || r.bankId !== bankId) return;
+      if (!best || String(r.at || '') >= String(best.at || '')) best = r;
+    });
+    return best;
+  }
+  function rateOf(r) {
+    if (!r || !r.total) return 0;
+    return Math.round(Number(r.right || 0) * 1000 / Number(r.total)) / 10;
+  }
+
   function bankCard(b) {
     var c = b.counts || C.countTypes(b.questions);
     var favN = Object.keys(state.fav[b.id] || {}).length;
     var wrongN = Object.keys(state.wrong[b.id] || {}).length;
+    var last = lastRecordOf(b.id);
+    var upd = builtinUpdateOf(b);
     return '' +
       '<article class="card bank" data-bank="' + esc(b.id) + '">' +
       '<div class="bank-top">' +
       '<div class="bank-name">' + esc(b.name) + '</div>' +
+      (upd
+        ? '<button class="tag tag-upd" data-act="updateBank" data-bank="' + esc(b.id) + '" title="用内置题库更新：新增 ' + upd.added + ' 题，更新 ' + upd.updated + ' 题">有更新 +' + upd.added + '</button>'
+        : '') +
       (b.subject ? '<span class="tag">' + esc(b.subject) + '</span>' : '') +
       '</div>' +
       '<div class="chips">' + typeChips(c) + '<span class="chip muted">共 ' + c.total + ' 题</span></div>' +
@@ -277,6 +321,11 @@
           ' · ' + (b.index.tags || []).length + ' 个知识点</div>'
         : '') +
       '<div class="bank-meta">错题 ' + wrongN + ' · 收藏 ' + favN + ' · ' + dateText(b.updatedAt) + '</div>' +
+      '<div class="bank-last">' +
+      (last
+        ? '上次练习 ' + dateText(last.at) + ' · 正确率 ' + rateOf(last).toFixed(1) + '%（对 ' + (last.right || 0) + '/' + last.total + '）'
+        : '还没练过 · 点「开始练习」开一局') +
+      '</div>' +
       '<div class="bank-acts">' +
       '<button class="btn pri" data-act="practice" data-bank="' + esc(b.id) + '">开始练习</button>' +
       (window.TK && TK.savedSession && TK.savedSession(b.id)
@@ -603,9 +652,14 @@
     }
     var same = state.banks.filter(function (b) { return normName(b.name) === normName(bank.name); })[0];
     if (same) {
-      bank.id = same.id;
-      bank.createdAt = same.createdAt;
-      bank = C.mergeBank(same, bank);
+      /* 同名题库一律走「更新合并」：新版题顶替旧题、保留本机自加的题，错题/收藏/记录不动 */
+      var ur = C.updateBank(same, bank);
+      ur.bank.id = same.id;
+      ur.bank.createdAt = same.createdAt;
+      addBank(ur.bank);
+      if (ur.added || ur.updated) toast('已更新「' + ur.bank.name + '」：新增 ' + ur.added + ' 题，更新 ' + ur.updated + ' 题' + (ur.kept ? '，保留本机 ' + ur.kept + ' 题' : ''));
+      else toast('「' + ur.bank.name + '」已是最新，共 ' + ur.total + ' 题');
+      return ur.bank;
     }
     addBank(bank);
     toast('已导入「' + bank.name + '」' + bank.questions.length + ' 题');
@@ -763,8 +817,12 @@
       case 'bankMenu': {
         var bk = bankById(bankId);
         if (!bk) break;
+        var bupd = builtinUpdateOf(bk);
         modal(bk.name,
           '<div class="menu">' +
+          '<button class="btn block pri" data-act="updateBank" data-bank="' + esc(bk.id) + '">' +
+          (bupd ? '从内置题库更新（新增 ' + bupd.added + ' 题，更新 ' + bupd.updated + ' 题）' : '从内置题库更新（已是最新）') + '</button>' +
+          '<button class="btn block" data-act="bankImport" data-bank="' + esc(bk.id) + '">导入新题更新（JSON 合并）</button>' +
           '<button class="btn block" data-act="renameBank" data-bank="' + esc(bk.id) + '">重命名</button>' +
           '<button class="btn block" data-act="exportBank" data-bank="' + esc(bk.id) + '">导出题库 JSON</button>' +
           '<button class="btn block" data-act="exportDocx" data-bank="' + esc(bk.id) + '">导出 Word（.docx）</button>' +
@@ -773,6 +831,54 @@
           '<button class="btn block" data-act="bankCheck" data-bank="' + esc(bk.id) + '">题库体检（查缺答案 / 选项对不上）</button>' +
           '<button class="btn block danger" data-act="delBank" data-bank="' + esc(bk.id) + '">删除题库</button>' +
           '</div>');
+        break;
+      }
+      case 'updateBank': {
+        var bu = bankById(bankId);
+        if (!bu) break;
+        var hitU = builtinRawFor(bu);
+        if (!hitU) { toast('内置题库里没有同名的「' + bu.name + '」，可以用「导入新题更新」自己合并', 'warn'); break; }
+        var srcU = builtinNormalized(hitU.id, hitU.raw);
+        var preU = C.updateBank(bu, srcU);
+        if (!preU.added && !preU.updated) { closeModal(); toast('这份题库已经是最新版'); break; }
+        confirmBox('更新题库',
+          '用内置「' + hitU.raw.name + '」更新本机这份题库：新增 ' + preU.added + ' 题，更新 ' + preU.updated + ' 题' +
+          (preU.kept ? '，保留本机自加的 ' + preU.kept + ' 题' : '') +
+          '，更新后共 ' + preU.total + ' 题。错题本、收藏和练习记录不受影响。',
+          '更新', function () {
+            var cur = bankById(bankId) || bu;
+            var ur = C.updateBank(cur, srcU);
+            var i = bankIndexOf(cur.id);
+            if (i >= 0) state.banks[i] = ur.bank;
+            touchBank(ur.bank);
+            save(true); render();
+            toast('已更新：新增 ' + ur.added + ' 题，更新 ' + ur.updated + ' 题' + (ur.kept ? '，保留本机 ' + ur.kept + ' 题' : ''));
+          });
+        break;
+      }
+      case 'bankImport': {
+        var bc = bankById(bankId);
+        if (!bc) break;
+        closeModal();
+        var fin = document.createElement('input');
+        fin.type = 'file'; fin.accept = '.json,application/json';
+        fin.onchange = function () {
+          var f = fin.files[0]; if (!f) return;
+          var rd = new FileReader();
+          rd.onload = function () {
+            try {
+              var data = C.parseJSONLoose(String(rd.result || ''));
+              if (Array.isArray(data)) data = { questions: data };
+              if (!data || !Array.isArray(data.questions)) throw new Error('JSON 里没有 questions 数组');
+              data.name = bc.name;
+              var nb = importBank(data, bc.name);
+              if (nb) { render(); }
+            } catch (err) { toast('更新失败：' + err.message, 'err'); }
+          };
+          rd.onerror = function () { toast('文件读不出来', 'err'); };
+          rd.readAsText(f);
+        };
+        fin.click();
         break;
       }
       case 'renameBank': {

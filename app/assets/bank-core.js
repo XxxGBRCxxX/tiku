@@ -354,13 +354,26 @@
       .replace(/[\s，。、；：？！“”‘’（）()【】\[\]·.,;:?!"'`~—\-]/g, '')
       .toLowerCase();
   }
+  /* 整题指纹：题干 + 题型 + 选项文本 + 标准答案。
+   * 只看题干会把「同题干、选项不同」的题误删（AI 题库 700 题曾因此只剩 698），
+   * 所以去重只丢完全一样的题；stemKey 保持「仅题干」原样，旧版识别还在用。 */
+  function questionKey(q) {
+    const t = (q && q.type) || '';
+    let ans = '';
+    try { ans = JSON.stringify(answerOf(q)); } catch (e) { ans = String((q && q.answer) || ''); }
+    const opts = (q && Array.isArray(q.options) ? q.options : [])
+      .map((o) => disp(o && o.text != null ? o.text : o)).join('|');
+    return t + '#' + stemKey(q) + '#' + opts + '#' + ans;
+  }
   function dedupeByStem(list) {
     const seen = new Set();
     const out = [];
     (list || []).forEach((q) => {
       const k = stemKey(q);
-      if (!k || seen.has(k)) return;
-      seen.add(k);
+      if (!k) return;
+      const full = questionKey(q);
+      if (seen.has(full)) return;
+      seen.add(full);
       out.push(q);
     });
     return out;
@@ -563,8 +576,60 @@
       name: (base && base.name) || (add && add.name) || '合并题库',
       questions,
       counts: countTypes(questions),
+      index: buildIndex(questions),
       updatedAt: new Date().toISOString()
     });
+  }
+
+  /* 用新版（add）更新旧题库（base），返回 { bank, added, updated, kept, total }。
+   * 认同一题的顺序：同 id → 同题指纹（题干+选项+答案，题 id 沿用旧的）；
+   * 新版里没有的旧题（多半是自己加的题）原样留在后面，不丢。 */
+  function updateBank(base, add) {
+    const oldQs = (base && base.questions) || [];
+    const newQs = (add && add.questions) || [];
+    const byId = new Map();
+    oldQs.forEach((q) => byId.set(q.id, q));
+    const byKey = new Map();
+    oldQs.forEach((q) => { const k = questionKey(q); if (!byKey.has(k)) byKey.set(k, q); });
+    const out = [];
+    const usedOld = new Set();
+    const newKeys = new Set();
+    let added = 0, updated = 0, kept = 0;
+    newQs.forEach((q) => {
+      const k = questionKey(q);
+      newKeys.add(k);
+      const hit = byId.get(q.id) || byKey.get(k);
+      let copy;
+      if (!hit) {
+        copy = Object.assign({}, q);
+        added++;
+      } else {
+        copy = Object.assign({}, q, { id: hit.id });
+        usedOld.add(hit.id);
+        if (questionKey(hit) !== k || String(hit.analysis || '') !== String(q.analysis || '') ||
+            Number(hit.score || 0) !== Number(q.score || 0) || String(hit.diff || '') !== String(q.diff || '')) updated++;
+      }
+      out.push(copy);
+    });
+    oldQs.forEach((q) => {
+      if (usedOld.has(q.id)) return;
+      /* 题指纹相同的旧题已被新版顶替（换了 id），不算保留 */
+      if (newKeys.has(questionKey(q))) return;
+      out.push(q);
+      kept++;
+    });
+    return {
+      bank: Object.assign({}, base, {
+        name: (base && base.name) || (add && add.name) || '更新题库',
+        subject: (base && base.subject) || (add && add.subject) || '',
+        description: (base && base.description) || (add && add.description) || '',
+        questions: out,
+        counts: countTypes(out),
+        index: buildIndex(out),
+        updatedAt: new Date().toISOString()
+      }),
+      added, updated, kept, total: out.length
+    };
   }
 
   /* ---------------- 统计 ---------------- */
@@ -597,6 +662,109 @@
     if (h) return h + '时' + String(m).padStart(2, '0') + '分';
     if (m) return m + '分' + String(ss).padStart(2, '0') + '秒';
     return ss + '秒';
+  }
+
+  /* ---------------- 用时钟 / 评价 / 题面文本 ---------------- */
+
+  /* 练习页的用时：mm:ss（分钟可超过 99） */
+  function fmtClock(ms) {
+    const s = Math.max(0, Math.floor(Number(ms || 0) / 1000));
+    const m = Math.floor(s / 60);
+    return String(m).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }
+
+  /* 等级：六档 S/A/B/C/D/E，按得分率（0–100）划 */
+  const EVAL_GRADES = [
+    { grade: 'S', name: '卓越',   min: 95, color: '#8b5cf6', tip: '几乎全对，稳得像标准答案。' },
+    { grade: 'A', name: '优秀',   min: 90, color: '#0ea5e9', tip: '掌握得很牢，再抠一抠错题就更稳了。' },
+    { grade: 'B', name: '良好',   min: 80, color: '#16a34a', tip: '基础扎实，个别知识点还要回炉。' },
+    { grade: 'C', name: '及格',   min: 70, color: '#f59e0b', tip: '过了及格线，错题值得再过一遍。' },
+    { grade: 'D', name: '待加强', min: 60, color: '#f97316', tip: '还差一口气，把错题刷完再战一轮。' },
+    { grade: 'E', name: '尚需努力', min: 0, color: '#ef4444', tip: '别急，先背一遍再练，进步会很快。' }
+  ];
+  function evalGrade(rate) {
+    const r = Math.max(0, Math.min(100, Number(rate) || 0));
+    const hit = EVAL_GRADES.find((x) => r >= x.min) || EVAL_GRADES[EVAL_GRADES.length - 1];
+    return { grade: hit.grade, name: hit.name, color: hit.color, tip: hit.tip, rate: r };
+  }
+
+  /* 一次练习结果（result.details 里是 {q, g}）→ 四题型各自得分 + 错题占比 + 等级。
+   * 错题 = 除「答对」以外的全部（答错 / 部分正确 / 未作答）。 */
+  function evalStats(result) {
+    const r = result || {};
+    const details = Array.isArray(r.details) ? r.details : [];
+    const rows = {};
+    TYPE_ORDER.forEach((k) => { rows[k] = { type: k, label: TYPES[k].label, score: 0, max: 0, n: 0, right: 0 }; });
+    const count = { right: 0, wrong: 0, half: 0, empty: 0 };
+    details.forEach((d) => {
+      const q = (d && d.q) || {};
+      const g = (d && d.g) || {};
+      const row = rows[q.type] || (rows[q.type] = {
+        type: String(q.type || 'other'),
+        label: (TYPES[q.type] && TYPES[q.type].label) || String(q.type || '其他'),
+        score: 0, max: 0, n: 0, right: 0
+      });
+      row.score += Number(g.score) || 0;
+      row.max += Number(g.max) || 0;
+      row.n += 1;
+      if (g.verdict === 'right') { row.right += 1; count.right += 1; }
+      else if (g.verdict === 'half') { count.half += 1; count.wrong += 1; }
+      else if (g.verdict === 'empty') { count.empty += 1; count.wrong += 1; }
+      else count.wrong += 1;
+    });
+    const types = Object.keys(rows).map((k) => {
+      const row = rows[k];
+      return Object.assign({}, row, {
+        score: Math.round(row.score * 100) / 100,
+        max: Math.round(row.max * 100) / 100,
+        rate: row.max ? Math.round(row.score / row.max * 1000) / 10 : 0
+      });
+    });
+    const total = details.length ? details.length : (Number(r.total) || 0);
+    const score = Number(r.score) || 0;
+    const max = Number(r.max) || 0;
+    const rate = max ? Math.round(score / max * 1000) / 10 : 0;
+    const wrongPct = total ? Math.round(count.wrong / total * 1000) / 10 : 0;
+    const grade = evalGrade(rate);
+    return Object.assign({}, grade, {
+      score: Math.round(score * 100) / 100,
+      max: Math.round(max * 100) / 100,
+      total, right: count.right, wrong: count.wrong, half: count.half, empty: count.empty,
+      wrongPct, types
+    });
+  }
+
+  /* 题面纯文本（题干 + 选项，不带答案）：点一下复制题目用 */
+  function questionText(q) {
+    if (!q) return '';
+    const t = TYPES[q.type];
+    const lines = ['【' + (t ? t.label : '题目') + '】' + stripTex(String(q.stem || ''))];
+    (q.options || []).forEach((o) => {
+      lines.push(String(o.key || '') + '. ' + stripTex(String(o.text || '')));
+    });
+    return lines.join('\n');
+  }
+
+  /* 分享文案（题干 + 选项 + 答案 + 解析） */
+  function shareText(q, bankName, idx) {
+    if (!q) return '';
+    const t = TYPES[q.type];
+    const lines = [];
+    lines.push('「' + (bankName || '题库') + '」' + (idx != null ? ' 第 ' + (Number(idx) + 1) + ' 题' : ''));
+    lines.push('【' + (t ? t.label : '题目') + '】' + stripTex(String(q.stem || '')));
+    (q.options || []).forEach((o) => {
+      lines.push(String(o.key || '') + '. ' + stripTex(String(o.text || '')));
+    });
+    const ans = answerOf(q);
+    let ansText = '';
+    if (q.type === 'judge') ansText = ans[0] === 'T' ? '正确' : '错误';
+    else if (q.type === 'blank') ansText = ans.map((g) => g.join(' / ')).join('；');
+    else ansText = ans.join('');
+    if (ansText) lines.push('答案：' + ansText);
+    if (q.analysis) lines.push('解析：' + stripTex(String(q.analysis)));
+    lines.push('');
+    lines.push('—— 来自「刷题宝典」 xxxgbrcxxx.github.io/tiku');
+    return lines.join('\n');
   }
 
   /* ---------------- 文本 → 题库（Word 粘贴/纯文本） ---------------- */
@@ -1182,9 +1350,9 @@
     str, norm, normLoose, toNumber, judgeValue, splitKeys, keysToLetters,
     answerOf, maxScore, partialOf, grade,
     shuffle, pickQuestions, filterQuestions, clampCounts, hashSeed, rndOf, randomSeed, buildIndex,
-    stemKey, dedupeByStem, allocate,
-    uid, normalizeQuestion, normalizeBank, countTypes, diffCounts, mergeBank,
-    summarize, fmtDuration,
+    stemKey, questionKey, dedupeByStem, allocate,
+    uid, normalizeQuestion, normalizeBank, countTypes, diffCounts, mergeBank, updateBank,
+    summarize, fmtDuration, fmtClock, EVAL_GRADES, evalGrade, evalStats, questionText, shareText,
     parseText, parseJSONLoose, bankFromJSON, toPlain,
     texHtml, mixHtml, stripTex
   };

@@ -373,6 +373,74 @@
         eq('名字不同但题目全新的不误伤', C.legacyBanks([small('高数极限专题 期末题库', '数学', 12)], all).length, 0);
       })();
 
+      /* 15. 本批（m00386）：去重按整题指纹、700 题全出、用时格式、评级、统计、题目文本、更新合并 */
+      (function () {
+        var ai = (window.TIKU_BUILTIN || {}).ai;
+        var allAi = C.pickQuestions(ai.questions, {});
+        eq('AI 题库默认抽题能出满 700 题', allAi.length, 700);
+        var pickAi = C.pickQuestions(ai.questions, { counts: { single: 500, judge: 200 }, seed: 'ai700' });
+        eq('AI 按 500+200 抽题出 700 题', pickAi.length, 700);
+        eq('AI 抽出的题 id 不重复', new Set(pickAi.map(function (q) { return q.id; })).size, 700);
+
+        /* 题干相同、选项不同：两道都是真题，都得留下；题干+选项+答案全同才算重复 */
+        var dup = [
+          { id: 'd1', type: 'single', stem: '下列说法正确的是', options: [{ key: 'A', text: '甲' }, { key: 'B', text: '乙' }], answer: ['A'] },
+          { id: 'd2', type: 'single', stem: '下列说法正确的是', options: [{ key: 'A', text: '丙' }, { key: 'B', text: '丁' }], answer: ['B'] },
+          { id: 'd3', type: 'single', stem: '下列说法正确的是', options: [{ key: 'A', text: '甲' }, { key: 'B', text: '乙' }], answer: ['A'] }
+        ];
+        eq('同题干不同选项不误删，全同才删', C.dedupeByStem(dup).map(function (q) { return q.id; }), ['d1', 'd2']);
+
+        eq('用时 0 秒', C.fmtClock(0), '00:00');
+        eq('用时 61 秒', C.fmtClock(61000), '01:01');
+        eq('用时 1 小时', C.fmtClock(3723000), '62:03');
+
+        eq('评级 95 → S', C.evalGrade(95).grade, 'S');
+        eq('评级 94.9 → A', C.evalGrade(94.9).grade, 'A');
+        eq('评级 90 → A', C.evalGrade(90).grade, 'A');
+        eq('评级 80 → B', C.evalGrade(80).grade, 'B');
+        eq('评级 70 → C', C.evalGrade(70).grade, 'C');
+        eq('评级 60 → D', C.evalGrade(60).grade, 'D');
+        eq('评级 59.9 → E', C.evalGrade(59.9).grade, 'E');
+        eq('评级 0 → E', C.evalGrade(0).grade, 'E');
+
+        var result = { total: 4, score: 65, max: 100, right: 2, wrong: 1, half: 1, empty: 0,
+          details: [
+            { g: { verdict: 'right', score: 25, max: 25 }, q: { type: 'single' } },
+            { g: { verdict: 'right', score: 25, max: 25 }, q: { type: 'single' } },
+            { g: { verdict: 'half', score: 15, max: 25 }, q: { type: 'multiple' } },
+            { g: { verdict: 'wrong', score: 0, max: 25 }, q: { type: 'judge' } }
+          ] };
+        var ev = C.evalStats(result);
+        eq('评级统计：得分率 65 → D', ev.grade, 'D');
+        eq('评级统计：错题 2 / 4 = 50%', ev.wrongPct, 50);
+        eq('评级统计：单选 2 题 50/50', [ev.types[0].type, ev.types[0].n, ev.types[0].score, ev.types[0].max], ['single', 2, 50, 50]);
+
+        var q1 = { id: 'x', type: 'single', stem: '极限 lim(x→0) sinx/x =（ ）',
+          options: [{ key: 'A', text: '0' }, { key: 'B', text: '1' }], answer: ['B'], analysis: '重要极限', score: 2 };
+        var txt = C.questionText(q1);
+        ok('复制文本含题干和选项', txt.indexOf('sinx/x') >= 0 && txt.indexOf('A. 0') >= 0 && txt.indexOf('B. 1') >= 0, txt);
+        ok('复制文本不含答案', txt.indexOf('答案') < 0 && txt.indexOf('解析') < 0, txt);
+        var sh = C.shareText(q1, '高数题库', 2);
+        ok('分享文本含题型、答案、解析和站点', sh.indexOf('第 3 题') >= 0 && sh.indexOf('答案：B') >= 0 && sh.indexOf('重要极限') >= 0 && sh.indexOf('xxxgbrcxxx.github.io/tiku') >= 0, sh);
+
+        var base = C.normalizeBank({ name: '测试题库', questions: [
+          { id: 'q1', type: 'judge', stem: '天是蓝的', answer: 'T' },
+          { id: 'own', type: 'judge', stem: '我自己加的题', answer: 'F' }
+        ] }, '测试题库');
+        var add = { name: '测试题库', questions: [
+          { id: 'q1', type: 'judge', stem: '天是蓝的', answer: 'T', analysis: '新版加了这句解析' },
+          { id: 'q2', type: 'judge', stem: '水是湿的', answer: 'T' }
+        ] };
+        var ur = C.updateBank(base, add);
+        eq('更新合并：新增 1 / 更新 1 / 保留 1', [ur.added, ur.updated, ur.kept, ur.total], [1, 1, 1, 3]);
+        eq('更新合并：同题沿用旧 id', ur.bank.questions[0].id, 'q1');
+        ok('更新合并：新解析写进来了', ur.bank.questions[0].analysis === '新版加了这句解析');
+        ok('更新合并：本机自加的题还在', ur.bank.questions.some(function (q) { return q.id === 'own'; }));
+        eq('更新合并：索引与题量重算', [ur.bank.counts.judge, ur.bank.counts.total], [3, 3]);
+        var ur2 = C.updateBank(ur.bank, add);
+        eq('再更新一次：零新增零改动', [ur2.added, ur2.updated, ur2.kept, ur2.total], [0, 0, 1, 3]);
+      })();
+
       document.getElementById('out').textContent =
         'PASS ' + pass + ' / FAIL ' + fail + '\n' + log.join('\n');
     }, 80);
