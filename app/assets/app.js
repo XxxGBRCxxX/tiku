@@ -98,7 +98,9 @@
         evalSkin: 'dark',
         sheetOpen: true,
         fxCorrect: true,
-        fxCombo: true
+        fxCombo: true,
+        evalPreset: 'default',
+        evalCustom: null
       },
       evalHist: [],
       lastBank: '',
@@ -643,6 +645,7 @@
       '<div class="field"><label>答对特效（答对时卡片闪一下并飞出 ✓ 粒子）</label><label class="switch"><input type="checkbox" data-pref="fxCorrect"' + (p.fxCorrect !== false ? ' checked' : '') + '><i></i></label></div>' +
       '<div class="field"><label>连对特效（连续答对 2 题起飘出 Combo 字样）</label><label class="switch"><input type="checkbox" data-pref="fxCombo"' + (p.fxCombo !== false ? ' checked' : '') + '><i></i></label></div>' +
       '</div>' +
+      evaluationCard(p) +
       '<div class="card"><h3>数据</h3>' +
       '<p class="hint">题库、记录、错题、收藏全在这台设备的浏览器里，不上传。</p>' +
       '<div class="row wrap">' +
@@ -659,6 +662,34 @@
       '<div class="row wrap"><button class="btn ghost" data-act="copyPrompt">复制「Word → 题库」提示词</button>' +
       '<button class="btn ghost" data-act="viewPrompt">题库 JSON 规范</button></div></div>';
   };
+
+  /* 评价等级方案：custom 用 prefs.evalCustom.grades，否则用预设名 */
+  function schemeGrades(p) {
+    if (p.evalPreset === 'custom' && p.evalCustom && p.evalCustom.grades && p.evalCustom.grades.length) {
+      return C.resolveGrades({ grades: p.evalCustom.grades });
+    }
+    return C.resolveGrades(p.evalPreset || 'default');
+  }
+  function evaluationCard(p) {
+    var cur = p.evalPreset || 'default';
+    var btn = function (v, label) {
+      return '<button class="seg' + (cur === v ? ' on' : '') + '" data-act="evalPreset" data-v="' + v + '">' + label + '</button>';
+    };
+    var grades = schemeGrades(p);
+    return '<div class="card"><h3>评价</h3>' +
+      '<p class="hint">结果页与评价图用这套等级方案；可切预设，也可自己改每一档的名称、分数线和评语。</p>' +
+      '<div class="field"><label>等级预设</label><div class="segbar">' +
+      btn('default', '默认') + btn('phi', 'Phi') + btn('arc', 'Arc') + btn('custom', '自定义') + '</div></div>' +
+      '<div class="field"><label>当前档位（得分率 ≥ 下限即评为此档）</label><div class="grade-chips">' +
+      grades.map(function (g) {
+        return '<span class="grade-chip" style="--gc:' + g.color + '"><b>' + esc(g.grade) + '</b>' + esc(g.name) + '<i>≥' + g.min + '%</i></span>';
+      }).join('') + '</div></div>' +
+      '<div class="row wrap">' +
+      '<button class="btn" data-act="evalEdit">编辑等级…</button>' +
+      '<button class="btn ghost" data-act="evalResetPreset">恢复默认预设</button></div>' +
+      '<p class="hint">默认：S A B C D E · Phi：φ V S A B C F · Arc：EX+ EX AA A B C TrackLost</p>' +
+      '</div>';
+  }
 
   /* ---------------- 提示词 ---------------- */
 
@@ -1178,6 +1209,26 @@
         break;
       case 'feedback':
         state.prefs.feedback = t.getAttribute('data-v'); save(true); render();
+        break;
+      case 'evalPreset': {
+        var pv = t.getAttribute('data-v');
+        if (pv === 'custom') {
+          if (!state.prefs.evalCustom || !state.prefs.evalCustom.grades || !state.prefs.evalCustom.grades.length) {
+            state.prefs.evalCustom = { grades: schemeGrades(state.prefs).map(function (g) { return Object.assign({}, g); }) };
+          }
+          state.prefs.evalPreset = 'custom';
+        } else if (pv === 'phi' || pv === 'arc') {
+          state.prefs.evalPreset = pv;
+        } else {
+          state.prefs.evalPreset = 'default';
+        }
+        save(true); render();
+        break;
+      }
+      case 'evalResetPreset':
+        state.prefs.evalPreset = 'default';
+        state.prefs.evalCustom = null;
+        save(true); render(); toast('已恢复默认等级方案');
         break;
       case 'backup': {
         var dump = {

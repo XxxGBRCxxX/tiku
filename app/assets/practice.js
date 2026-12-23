@@ -580,7 +580,7 @@
         (S.best || 0) + '">连对 ' + streakN + '</span>' : '') +
 '</div>' +
       '<article class="qcard">' +
-      '<div class="qstem qcopy" data-act="copyQ" title="点击复制题目">' + M(q.stem) + '</div>' +
+      '<div class="qstem qlink" data-act="bingQ" title="点击在 Bing 搜索这道题">' + M(q.stem) + '</div>' +
       body + fb +
       '</article>' +
       '<div class="quiz-foot">' +
@@ -686,10 +686,33 @@
     TK.render();
   }
 
+  /* 当前评价等级方案：自定义优先，否则预设名（默认 default） */
+  function evalScheme() {
+    var p = (TK.state && TK.state().prefs) || {};
+    if (p.evalPreset === 'custom' && p.evalCustom && p.evalCustom.grades && p.evalCustom.grades.length) return p.evalCustom;
+    return p.evalPreset || 'default';
+  }
+
+  /* 点击题目 → 新标签页打开 Bing 搜索（题干 + 选项） */
+  function bingQuery(q) {
+    var parts = [C.stripTex(String(q.stem || ''))];
+    (q.options || []).forEach(function (o) {
+      parts.push(String(o.key || '') + '. ' + C.stripTex(String(o.text || '')));
+    });
+    return parts.join(' ').replace(/\s+/g, ' ').trim().slice(0, 300);
+  }
+  function openBing(q) {
+    var url = 'https://cn.bing.com/search?q=' + encodeURIComponent(bingQuery(q));
+    var w = null;
+    try { w = window.open(url, '_blank'); } catch (e) { w = null; }
+    if (w) { try { w.opener = null; } catch (e) { /* 忽略 */ } }
+    else TK.toast('浏览器拦了新标签页，请再点一次题目', 'err');
+  }
+
   function resultView() {
     var r = S.result;
     var rate = r.max ? Math.round(r.score / r.max * 1000) / 10 : 0;
-    var ev = C.evalStats(r);
+    var ev = C.evalStats(r, evalScheme());
     var list = r.details.map(function (d, i) {
       var q = d.q;
       var mine = '';
@@ -703,7 +726,7 @@
         '<button class="btn sm ghost res-tool" data-act="copyQ" data-qid="' + esc(q.id) + '" title="复制这道题">复制</button>' +
         '<button class="btn sm ghost res-tool" data-act="shareQ" data-qid="' + esc(q.id) + '" title="分享这道题">分享</button>' +
         '<span class="pts">' + round2(d.g.score) + '/' + round2(d.g.max) + '</span></div>' +
-        '<div class="res-stem res-copy" data-act="copyQ" data-qid="' + esc(q.id) + '" title="点击复制题目">' + M(q.stem) + '</div>' +
+        '<div class="res-stem res-link" data-act="bingQ" data-qid="' + esc(q.id) + '" title="点击在 Bing 搜索这道题">' + M(q.stem) + '</div>' +
         '<div class="res-ans"><span class="mine">你的：' + esc(mine || '未作答') + '</span>' +
         '<span class="right">正确：' + esc(answerText(q)) + '</span></div>' +
         (q.analysis ? '<div class="res-ana">' + M(q.analysis) + '</div>' : '') +
@@ -717,6 +740,7 @@
       '<div class="res-meta"><span>共 ' + r.total + ' 题</span><span>对 ' + r.right + '</span>' +
       '<span>半对 ' + r.half + '</span><span>错 ' + r.wrong + '</span><span>用时 ' + C.fmtClock(r.usedMs) + '</span>' +
       (r.best ? '<span>最高连对 ' + r.best + '</span>' : '') + '</div>' +
+      dimsHtml(ev) +
       (r.auto ? '<p class="hint">时间到自动交卷。</p>' : '') +
       (r.movedOut ? '<p class="hint moved-out">错题本：有 ' + r.movedOut + ' 道题连续答对 ' + (r.wrongClearN || 2) + ' 次，已移出错题本。</p>' : '') +
       (S.seed ? '<p class="seed-line">种子 <code>' + esc(S.seed) + '</code>' +
@@ -730,6 +754,20 @@
       '<button class="btn ghost" data-act="home">回题库</button>' +
       '</div>' +
       '<ul class="res-list">' + list + '</ul>';
+  }
+
+  /* 结果页上的多维度评价：四类题型正确率 + 错误率 + 均速 */
+  function dimsHtml(ev) {
+    if (!ev || !ev.total) return '';
+    var out = '';
+    ev.types.forEach(function (t) {
+      if (!t.n) return;
+      out += '<span class="dim"><i style="background:' + (TYPE_COLOR[t.type] || ev.color) + '"></i>' +
+        t.label + '正确率 ' + t.acc + '%（' + t.right + '/' + t.n + '）</span>';
+    });
+    out += '<span class="dim">错误率 ' + ev.wrongPct + '%</span>';
+    out += '<span class="dim">均速 ' + ev.avgSec + ' 秒/题</span>';
+    return '<div class="res-dims">' + out + '</div>';
   }
 
   /* ---------------- 评价图（canvas 竖图，可保存分享） ---------------- */
@@ -817,7 +855,7 @@
 
   function drawEval(cv, r, bankName, scale, skin) {
     EP = evalPalette(skin);
-    var ev = C.evalStats(r);
+    var ev = C.evalStats(r, evalScheme());
     var sc = scale || 1;
     cv.width = Math.round(EVAL_W * sc); cv.height = Math.round(EVAL_H * sc);
     var ctx = cv.getContext('2d');
@@ -848,7 +886,7 @@
     ctx.fillText(now.getFullYear() + '-' + p2(now.getMonth() + 1) + '-' + p2(now.getDate()) + ' ' +
       p2(now.getHours()) + ':' + p2(now.getMinutes()), EVAL_W - 40, 66);
 
-    /* 评级卡 */
+    /* 评级卡：等级名长短不一（TrackLost / EX+ 等），自动缩字号塞进圆里 */
     var gx = 40, gy = 100, gw = 680, gh = 226;
     evalCard(ctx, gx, gy, gw, gh, 28);
     var lx = gx + 112, ly = gy + 113, lr = 78;
@@ -857,48 +895,55 @@
     ctx.lineWidth = 4; ctx.strokeStyle = evalHexA(ev.color, 0.85); ctx.stroke();
     ctx.save();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = ev.color; ctx.font = '700 96px ' + EVAL_FONT;
-    ctx.fillText(ev.grade, lx, ly + 6);
+    var gText = String(ev.grade == null ? '' : ev.grade);
+    var gfs = 96;
+    ctx.font = '700 ' + gfs + 'px ' + EVAL_FONT;
+    while (gfs > 20 && ctx.measureText(gText).width > lr * 1.62) {
+      gfs -= 2; ctx.font = '700 ' + gfs + 'px ' + EVAL_FONT;
+    }
+    ctx.fillStyle = ev.color;
+    ctx.fillText(gText, lx, ly + 4);
     ctx.restore();
 
     var tx = gx + 226;
     ctx.textAlign = 'left';
     ctx.fillStyle = ep('#f8fafc'); ctx.font = '700 30px ' + EVAL_FONT;
-    ctx.fillText(ev.name, tx, gy + 62);
+    ctx.fillText(ev.name || '', tx, gy + 62);
     ctx.fillStyle = ep('rgba(226,232,240,0.72)'); ctx.font = '600 17px ' + EVAL_FONT;
     ctx.fillText('得分 ' + round2(ev.score) + ' / ' + round2(ev.max) + '   ·   得分率 ' + ev.rate + '%', tx, gy + 100);
     ctx.fillStyle = ep('rgba(226,232,240,0.52)'); ctx.font = '400 14.5px ' + EVAL_FONT;
-    evalWrapText(ctx, ev.tip, tx, gy + 134, gw - 226 - 30, 22, 2);
+    evalWrapText(ctx, ev.tip || '', tx, gy + 134, gw - 226 - 30, 22, 2);
 
-    /* 四格统计条 */
+    /* 五格统计条：题数 / 答对 / 错误率 / 均速 / 用时 */
     var sx = 40, sy = 346, sw = 680, sh = 66;
     evalCard(ctx, sx, sy, sw, sh, 18);
     var pills = [
       ['题数', String(ev.total), ep('#f8fafc')],
       ['答对', String(ev.right), ep('#86efac')],
-      ['错题', String(ev.wrong), ev.wrong > 0 ? ep('#fda4af') : ep('#f8fafc')],
+      ['错误率', ev.wrongPct + '%', ev.wrong > 0 ? ep('#fda4af') : ep('#f8fafc')],
+      ['均速', ev.avgSec + ' 秒', ep('#f8fafc')],
       ['用时', C.fmtClock(r.usedMs), ep('#f8fafc')]
     ];
     pills.forEach(function (p, i) {
-      var cx = sx + sw * (i + 0.5) / 4;
+      var cx = sx + sw * (i + 0.5) / 5;
       ctx.textAlign = 'center';
       ctx.fillStyle = ep('rgba(226,232,240,0.50)'); ctx.font = '400 12.5px ' + EVAL_FONT;
       ctx.fillText(p[0], cx, sy + 25);
-      ctx.fillStyle = p[2]; ctx.font = '700 20px ' + EVAL_MONO;
-      ctx.fillText(p[1], cx, sy + 52);
+      ctx.fillStyle = p[2]; ctx.font = '700 19px ' + EVAL_MONO;
+      ctx.fillText(evalFit(ctx, p[1], sw / 5 - 14), cx, sy + 52);
       if (i > 0) {
         ctx.strokeStyle = ep('rgba(255,255,255,0.08)'); ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(sx + sw * i / 4, sy + 16); ctx.lineTo(sx + sw * i / 4, sy + sh - 16); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(sx + sw * i / 5, sy + 16); ctx.lineTo(sx + sw * i / 5, sy + sh - 16); ctx.stroke();
       }
     });
 
-    /* 各题型得分 */
+    /* 各题型正确率（四类分卡） */
     ctx.textAlign = 'left';
     ctx.fillStyle = ep('#f8fafc'); ctx.font = '700 18px ' + EVAL_FONT;
-    ctx.fillText('各题型得分', 42, 452);
+    ctx.fillText('各题型正确率', 42, 452);
     ctx.textAlign = 'right';
     ctx.fillStyle = ep('rgba(226,232,240,0.42)'); ctx.font = '400 13px ' + EVAL_FONT;
-    ctx.fillText('按题型看拿分与答对率', EVAL_W - 42, 451);
+    ctx.fillText('按题型看答对率与得分', EVAL_W - 42, 451);
     var cellW = (680 - 16) / 2, cellH = 122;
     ev.types.forEach(function (t, i) {
       var col = i % 2, row = Math.floor(i / 2);
@@ -916,35 +961,98 @@
       ctx.textAlign = 'left';
       if (t.n) {
         ctx.fillStyle = ep('#f8fafc'); ctx.font = '700 32px ' + EVAL_MONO;
-        var scText = round2(t.score) + '';
-        ctx.fillText(scText, cx0 + 20, cy0 + 80);
-        var wSc = ctx.measureText(scText).width;
-        ctx.fillStyle = ep('rgba(226,232,240,0.45)'); ctx.font = '500 15px ' + EVAL_MONO;
-        ctx.fillText(' / ' + round2(t.max) + ' 分', cx0 + 20 + wSc, cy0 + 80);
+        var accText = t.acc + '%';
+        var accW = ctx.measureText(accText).width;
+        ctx.fillText(accText, cx0 + 20, cy0 + 80);
+        ctx.fillStyle = ep('rgba(226,232,240,0.45)'); ctx.font = '500 12.5px ' + EVAL_FONT;
+        ctx.fillText('正确率', cx0 + 20 + accW + 8, cy0 + 80);
         ctx.textAlign = 'right';
         ctx.fillStyle = ep('rgba(226,232,240,0.55)'); ctx.font = '500 12.5px ' + EVAL_MONO;
-        ctx.fillText('得分率 ' + t.rate + '%', cx0 + cellW - 18, cy0 + 80);
+        ctx.fillText('得分 ' + round2(t.score) + ' / ' + round2(t.max), cx0 + cellW - 18, cy0 + 79);
         ctx.textAlign = 'left';
       } else {
         ctx.fillStyle = ep('rgba(226,232,240,0.35)'); ctx.font = '600 22px ' + EVAL_FONT;
-        ctx.fillText('未考 · 0 分', cx0 + 20, cy0 + 77);
+        ctx.fillText('未考 · 0%', cx0 + 20, cy0 + 77);
       }
       var bx = cx0 + 20, by = cy0 + 96, bw = cellW - 38, bh = 8;
       evalRound(ctx, bx, by, bw, bh, 4); ctx.fillStyle = ep('rgba(255,255,255,0.09)'); ctx.fill();
-      if (t.n && t.rate > 0) {
-        evalRound(ctx, bx, by, Math.max(bh, bw * Math.min(1, t.rate / 100)), bh, 4);
+      if (t.n && t.acc > 0) {
+        evalRound(ctx, bx, by, Math.max(bh, bw * Math.min(1, t.acc / 100)), bh, 4);
         ctx.fillStyle = color; ctx.fill();
       }
     });
 
-    /* 错题占比（圆环） */
-    var wx = 40, wy = 750, ww = 680, wh = 276;
-    evalCard(ctx, wx, wy, ww, wh, 24);
+    /* 多维度评价（左：五维雷达） */
+    var my = 750, mh = 292;
+    var rx0 = 40, rw = 322;
+    evalCard(ctx, rx0, my, rw, mh, 24);
     ctx.textAlign = 'left';
     ctx.fillStyle = ep('#f8fafc'); ctx.font = '700 18px ' + EVAL_FONT;
-    ctx.fillText('错题占比', wx + 28, wy + 40);
+    ctx.fillText('多维度评价', rx0 + 22, my + 32);
+    var byType = {};
+    ev.types.forEach(function (t) { byType[t.type] = t; });
+    var axes = [
+      { label: '单选', v: byType.single && byType.single.n ? byType.single.acc : -1 },
+      { label: '多选', v: byType.multiple && byType.multiple.n ? byType.multiple.acc : -1 },
+      { label: '判断', v: byType.judge && byType.judge.n ? byType.judge.acc : -1 },
+      { label: '填空', v: byType.blank && byType.blank.n ? byType.blank.acc : -1 },
+      { label: '速度', v: ev.speed }
+    ];
+    var rcx = rx0 + 161, rcy = my + 152, rr = 72;
+    var ptOf = function (i, val) {
+      var ang = -Math.PI / 2 + i * Math.PI * 2 / 5;
+      var rad = rr * Math.max(0, Math.min(100, val)) / 100;
+      return { x: rcx + Math.cos(ang) * rad, y: rcy + Math.sin(ang) * rad };
+    };
+    var poly = function (vals, rad) {
+      ctx.beginPath();
+      for (var i = 0; i < 5; i++) {
+        var ang = -Math.PI / 2 + i * Math.PI * 2 / 5;
+        var x = rcx + Math.cos(ang) * rad, y = rcy + Math.sin(ang) * rad;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+    };
+    [0.25, 0.5, 0.75, 1].forEach(function (f) {
+      poly(null, rr * f);
+      ctx.strokeStyle = ep(f === 1 ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.08)');
+      ctx.lineWidth = 1; ctx.stroke();
+    });
+    for (var ai = 0; ai < 5; ai++) {
+      var ang0 = -Math.PI / 2 + ai * Math.PI * 2 / 5;
+      ctx.beginPath(); ctx.moveTo(rcx, rcy);
+      ctx.lineTo(rcx + Math.cos(ang0) * rr, rcy + Math.sin(ang0) * rr);
+      ctx.strokeStyle = ep('rgba(255,255,255,0.08)'); ctx.lineWidth = 1; ctx.stroke();
+    }
+    ctx.beginPath();
+    axes.forEach(function (ax, i) {
+      var p = ptOf(i, ax.v < 0 ? 0 : ax.v);
+      if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+    });
+    ctx.closePath();
+    ctx.fillStyle = evalHexA(ev.color, 0.22); ctx.fill();
+    ctx.strokeStyle = ev.color; ctx.lineWidth = 2.5; ctx.stroke();
+    axes.forEach(function (ax, i) {
+      var p = ptOf(i, ax.v < 0 ? 0 : ax.v);
+      ctx.beginPath(); ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = ev.color; ctx.fill();
+      var ang = -Math.PI / 2 + i * Math.PI * 2 / 5;
+      var lxp = rcx + Math.cos(ang) * (rr + 24), lyp = rcy + Math.sin(ang) * (rr + 24);
+      ctx.textAlign = Math.cos(ang) > 0.25 ? 'left' : (Math.cos(ang) < -0.25 ? 'right' : 'center');
+      ctx.textBaseline = Math.sin(ang) > 0.3 ? 'top' : (Math.sin(ang) < -0.3 ? 'bottom' : 'middle');
+      ctx.fillStyle = ep('rgba(226,232,240,0.72)'); ctx.font = '600 12.5px ' + EVAL_FONT;
+      ctx.fillText(ax.label + ' ' + (ax.v < 0 ? '—' : Math.round(ax.v) + '%'), lxp, lyp);
+    });
+    ctx.textBaseline = 'alphabetic';
 
-    var dcx = wx + 138, dcy = wy + 156, dr = 66, dlw = 22;
+    /* 错误率与用时（右卡） */
+    var wx = 378, ww = 342;
+    evalCard(ctx, wx, my, ww, mh, 24);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = ep('#f8fafc'); ctx.font = '700 18px ' + EVAL_FONT;
+    ctx.fillText('错误率与用时', wx + 22, my + 32);
+
+    var dcx = wx + 92, dcy = my + 134, dr = 54, dlw = 18;
     ctx.lineWidth = dlw;
     ctx.strokeStyle = ep('rgba(255,255,255,0.09)');
     ctx.beginPath(); ctx.arc(dcx, dcy, dr, 0, Math.PI * 2); ctx.stroke();
@@ -960,46 +1068,59 @@
     }
     ctx.save();
     ctx.textAlign = 'center';
-    ctx.fillStyle = ep('#f8fafc'); ctx.font = '700 30px ' + EVAL_MONO;
+    ctx.fillStyle = ep('#f8fafc'); ctx.font = '700 26px ' + EVAL_MONO;
     ctx.fillText(ev.wrongPct + '%', dcx, dcy + 3);
-    ctx.fillStyle = ep('rgba(226,232,240,0.50)'); ctx.font = '400 12.5px ' + EVAL_FONT;
-    ctx.fillText('错题占比', dcx, dcy + 27);
+    ctx.fillStyle = ep('rgba(226,232,240,0.50)'); ctx.font = '400 12px ' + EVAL_FONT;
+    ctx.fillText('错误率', dcx, dcy + 23);
     ctx.restore();
 
-    var lx2 = wx + 300;
-    var legend = function (y, color, text) {
-      ctx.beginPath(); ctx.arc(lx2 + 6, y - 5, 6, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
+    var lx2 = wx + 170;
+    var legend = function (yy, color, text) {
+      ctx.beginPath(); ctx.arc(lx2 + 6, yy - 5, 6, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
       ctx.textAlign = 'left';
-      ctx.fillStyle = ep('#f1f5f9'); ctx.font = '600 16px ' + EVAL_FONT;
-      ctx.fillText(text, lx2 + 22, y);
+      ctx.fillStyle = ep('#f1f5f9'); ctx.font = '600 15px ' + EVAL_FONT;
+      ctx.fillText(text, lx2 + 20, yy);
     };
-    legend(wy + 94, ep('#34d399'), '答对 ' + ev.right + ' 题');
-    legend(wy + 132, ep('#fb7185'), '错题 ' + ev.wrong + ' 题');
+    legend(my + 100, ep('#34d399'), '答对 ' + ev.right + ' 题');
+    legend(my + 132, ep('#fb7185'), '错题 ' + ev.wrong + ' 题');
     var extra = [];
     if (ev.half > 0) extra.push('半对 ' + ev.half);
     if (ev.empty > 0) extra.push('未答 ' + ev.empty);
     if (extra.length) {
       ctx.textAlign = 'left';
-      ctx.fillStyle = ep('rgba(226,232,240,0.50)'); ctx.font = '400 13px ' + EVAL_FONT;
-      ctx.fillText('其中 ' + extra.join(' · '), lx2 + 22, wy + 160);
+      ctx.fillStyle = ep('rgba(226,232,240,0.50)'); ctx.font = '400 12.5px ' + EVAL_FONT;
+      ctx.fillText('其中 ' + extra.join(' · '), lx2 + 20, my + 154);
     }
     ctx.textAlign = 'left';
-    ctx.fillStyle = ep('rgba(226,232,240,0.62)'); ctx.font = '400 14px ' + EVAL_FONT;
-    ctx.fillText('正确率 ' + (Math.round((100 - ev.wrongPct) * 10) / 10) + '% · 得分率 ' + ev.rate + '%', lx2, wy + 210);
+    ctx.fillStyle = ep('rgba(226,232,240,0.62)'); ctx.font = '400 13px ' + EVAL_FONT;
+    ctx.fillText('正确率 ' + ev.accuracy + '% · 得分率 ' + ev.rate + '%', lx2, my + 186);
+
+    ctx.strokeStyle = ep('rgba(255,255,255,0.08)'); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(wx + 24, my + 216); ctx.lineTo(wx + ww - 24, my + 216); ctx.stroke();
+    ctx.textAlign = 'left';
+    ctx.fillStyle = ep('#f1f5f9'); ctx.font = '600 14px ' + EVAL_FONT;
+    ctx.fillText('用时 ' + C.fmtClock(r.usedMs) + ' · 均速 ' + ev.avgSec + ' 秒/题', wx + 24, my + 248);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = ev.color; ctx.font = '700 14px ' + EVAL_FONT;
+    ctx.fillText('速度分 ' + ev.speed, wx + ww - 24, my + 248);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = ep('rgba(226,232,240,0.45)'); ctx.font = '400 12px ' + EVAL_FONT;
+    ctx.fillText('每题 ≤15 秒记满分，此后每秒 -2 分，≥65 秒归零', wx + 24, my + 272);
 
     /* 底栏 */
     ctx.strokeStyle = ep('rgba(255,255,255,0.08)'); ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(40, 1058); ctx.lineTo(EVAL_W - 40, 1058); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(40, 1072); ctx.lineTo(EVAL_W - 40, 1072); ctx.stroke();
     ctx.textAlign = 'left';
     ctx.fillStyle = ep('rgba(226,232,240,0.72)'); ctx.font = '600 15px ' + EVAL_FONT;
-    ctx.fillText(evalFit(ctx, '题库：' + String(bankName || ''), 440), 40, 1094);
+    ctx.fillText(evalFit(ctx, '题库：' + String(bankName || ''), 440), 40, 1108);
     ctx.fillStyle = ep('rgba(226,232,240,0.42)'); ctx.font = '400 13px ' + EVAL_FONT;
-    ctx.fillText('刷题宝典 · 四类题型 · 错题自动收进错题本', 40, 1122);
+    ctx.fillText('刷题宝典 · 四类题型 · 多维度评价', 40, 1136);
     ctx.textAlign = 'right';
     ctx.fillStyle = ev.color; ctx.font = '700 15px ' + EVAL_MONO;
-    ctx.fillText('xxxgbrcxxx.github.io/tiku', EVAL_W - 40, 1094);
+    ctx.fillText('xxxgbrcxxx.github.io/tiku', EVAL_W - 40, 1108);
     ctx.fillStyle = ep('rgba(226,232,240,0.42)'); ctx.font = '400 13px ' + EVAL_FONT;
-    ctx.fillText('等级 S / A / B / C / D / E', EVAL_W - 40, 1122);
+    var schemeList = C.resolveGrades(evalScheme());
+    ctx.fillText(evalFit(ctx, '等级 ' + schemeList.map(function (g) { return g.grade; }).join(' / '), 360), EVAL_W - 40, 1136);
   }
 
   function evalStamp() {
@@ -1015,7 +1136,7 @@
   /* 评价图历史（存进 localStorage 的 state.evalHist），用来画进步曲线 */
   function saveEvalHistory() {
     if (!S || !S.result) return;
-    var r = S.result, ev = C.evalStats(r);
+    var r = S.result, ev = C.evalStats(r, evalScheme());
     var st = TK.state();
     st.evalHist = st.evalHist || [];
     st.evalHist.push({
@@ -1124,13 +1245,58 @@
     var cv = document.getElementById('evalHistCv');
     if (cv) drawHist(cv, hist, 2);
   }
+  /* 编辑评价等级：每行 = 等级 / 名称 / 分数下限 / 评语 */
+  function evalRowHtml(g, i) {
+    var color = g.color || C.EVAL_COLORS[i % C.EVAL_COLORS.length];
+    return '<div class="ev-row" data-ev-row data-color="' + esc(color) + '">' +
+      '<input class="ev-grade" maxlength="12" placeholder="等级" value="' + esc(g.grade || '') + '" aria-label="等级">' +
+      '<input class="ev-name" maxlength="12" placeholder="名称" value="' + esc(g.name || '') + '" aria-label="名称">' +
+      '<input class="ev-min" type="number" min="0" max="100" step="0.1" placeholder="下限%" value="' + (g.min == null ? '' : esc(String(g.min))) + '" aria-label="分数下限">' +
+      '<input class="ev-tip" maxlength="40" placeholder="评语" value="' + esc(g.tip || '') + '" aria-label="评语">' +
+      '<button class="btn sm ghost x" data-act="evalDelRow" title="删除这一档">×</button></div>';
+  }
+  function openEvalEditor() {
+    var grades = C.resolveGrades(evalScheme());
+    TK.modal('编辑评价等级',
+      '<p class="hint">得分率 ≥ 下限（0–100%）就评为这一档；保存后成为自定义方案，可在「设置 → 评价」随时切回预设。</p>' +
+      '<div class="ev-rows" id="evRows">' + grades.map(evalRowHtml).join('') + '</div>' +
+      '<button class="btn sm ghost" data-act="evalAddRow">＋ 增加一档</button>',
+      '<button class="btn ghost" data-act="closeModal">取消</button>' +
+      '<button class="btn pri" data-act="evalSaveScheme">保存为自定义</button>');
+  }
+  function saveEvalScheme() {
+    var box = document.getElementById('evRows');
+    if (!box) return;
+    var rows = [].slice.call(box.querySelectorAll('[data-ev-row]'));
+    var grades = [];
+    rows.forEach(function (row, i) {
+      var grade = String((row.querySelector('.ev-grade') || {}).value || '').trim();
+      if (!grade) return;
+      var name = String((row.querySelector('.ev-name') || {}).value || '').trim();
+      var min = parseFloat((row.querySelector('.ev-min') || {}).value);
+      if (!isFinite(min)) min = 0;
+      min = Math.max(0, Math.min(100, min));
+      var tip = String((row.querySelector('.ev-tip') || {}).value || '').trim();
+      grades.push({ grade: grade, name: name, min: min, tip: tip, color: row.getAttribute('data-color') || C.EVAL_COLORS[i % C.EVAL_COLORS.length] });
+    });
+    if (!grades.length) { TK.toast('至少填一档等级', 'err'); return; }
+    grades.sort(function (a, b) { return b.min - a.min; });
+    grades[grades.length - 1].min = 0;
+    var st = TK.state();
+    st.prefs.evalPreset = 'custom';
+    st.prefs.evalCustom = { grades: grades };
+    TK.save(true);
+    TK.closeModal();
+    TK.render();
+    TK.toast('已保存自定义等级方案', 'ok');
+  }
   var evalBlobUrl = null;
   function openEvalImage() {
     if (!S || !S.result) return;
     var skin = evalSkin();
     var cv = document.createElement('canvas');
     drawEval(cv, S.result, S.bankName, 2, skin);
-    var ev = C.evalStats(S.result);
+    var ev = C.evalStats(S.result, evalScheme());
     var show = function (src) {
       if (evalBlobUrl && evalBlobUrl !== src) { try { URL.revokeObjectURL(evalBlobUrl); } catch (e) { /* 忽略 */ } }
       evalBlobUrl = src;
@@ -1139,7 +1305,7 @@
         '<div class="eval-skin"><span class="hint">皮肤</span>' +
         '<button class="btn sm' + (skin === 'dark' ? ' pri' : '') + '" data-act="evalSkin" data-v="dark">深色</button>' +
         '<button class="btn sm' + (skin === 'light' ? ' pri' : '') + '" data-act="evalSkin" data-v="light">浅色</button></div>' +
-        '<p class="hint">等级 ' + ev.grade + ' · ' + ev.name + '，四类题型得分和错题占比都在图里。点「存进历史」后可以在「历史对比」里看进步曲线。</p>',
+        '<p class="hint">等级 ' + ev.grade + ' · ' + ev.name + '，图里有四类题型正确率、五维雷达、错误率圆环与用时。等级方案可在「设置 → 评价」切换或自定义。点「存进历史」后可以在「历史对比」里看进步曲线。</p>',
         '<button class="btn ghost" data-act="closeModal">关闭</button>' +
         '<button class="btn" data-act="evalHistOpen">历史对比</button>' +
         '<button class="btn" data-act="evalSaveHist">存进历史</button>' +
@@ -1155,7 +1321,7 @@
   }
   function saveEvalImage() {
     if (!S || !S.result) return;
-    var ev = C.evalStats(S.result);
+    var ev = C.evalStats(S.result, evalScheme());
     var name = '刷题宝典-评价图-' + ev.grade + '-' + evalStamp() + '.png';
     var cv = document.createElement('canvas');
     drawEval(cv, S.result, S.bankName, 2, evalSkin());
@@ -1460,6 +1626,36 @@
         copyQuestion(qc);
         break;
       }
+      case 'bingQ': {
+        var qb = q || findResultQ(t.getAttribute('data-qid'));
+        if (qb) openBing(qb);
+        break;
+      }
+      case 'evalEdit':
+        openEvalEditor();
+        break;
+      case 'evalDelRow': {
+        var rowD = t.closest ? t.closest('.ev-row') : null;
+        var rowsD = document.getElementById('evRows');
+        if (!rowD || !rowsD) break;
+        if (rowsD.querySelectorAll('.ev-row').length <= 1) { TK.toast('至少要保留一档', 'err'); break; }
+        rowD.parentNode.removeChild(rowD);
+        break;
+      }
+      case 'evalAddRow': {
+        var rowsA = document.getElementById('evRows');
+        if (!rowsA) break;
+        var det = document.createElement('div');
+        det.innerHTML = evalRowHtml({ grade: '', name: '新档位', min: 1, tip: '', color: C.EVAL_COLORS[rowsA.querySelectorAll('.ev-row').length % C.EVAL_COLORS.length] }, rowsA.querySelectorAll('.ev-row').length);
+        var nodeA = det.firstChild;
+        rowsA.appendChild(nodeA);
+        var inp = nodeA.querySelector('.ev-grade');
+        if (inp && inp.focus) inp.focus();
+        break;
+      }
+      case 'evalSaveScheme':
+        saveEvalScheme();
+        break;
       case 'shareQ': {
         var qs = q || findResultQ(t.getAttribute('data-qid'));
         var qi = S ? S.idx : null;

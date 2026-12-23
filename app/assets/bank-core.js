@@ -688,7 +688,7 @@
     return String(m).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
   }
 
-  /* 等级：六档 S/A/B/C/D/E，按得分率（0–100）划 */
+  /* 等级：默认六档 S/A/B/C/D/E，按得分率（0–100）划 */
   const EVAL_GRADES = [
     { grade: 'S', name: '卓越',   min: 95, color: '#8b5cf6', tip: '几乎全对，稳得像标准答案。' },
     { grade: 'A', name: '优秀',   min: 90, color: '#0ea5e9', tip: '掌握得很牢，再抠一抠错题就更稳了。' },
@@ -697,15 +697,64 @@
     { grade: 'D', name: '待加强', min: 60, color: '#f97316', tip: '还差一口气，把错题刷完再战一轮。' },
     { grade: 'E', name: '尚需努力', min: 0, color: '#ef4444', tip: '别急，先背一遍再练，进步会很快。' }
   ];
-  function evalGrade(rate) {
+  /* 自定义档位新加行时的取色循环 */
+  const EVAL_COLORS = ['#8b5cf6', '#0ea5e9', '#16a34a', '#f59e0b', '#f97316', '#ef4444', '#e879f9', '#14b8a6'];
+  /* 三套评价预设：默认 / Phi（φ V S A B C F）/ Arc（EX+ EX AA A B C TrackLost） */
+  const EVAL_PRESETS = {
+    default: { key: 'default', label: '默认', order: 'S A B C D E', grades: EVAL_GRADES },
+    phi: {
+      key: 'phi', label: 'Phi', order: 'φ V S A B C F',
+      grades: [
+        { grade: 'φ', name: '完美',   min: 98, color: '#c084fc', tip: '近乎无懈可击，这一轮稳得可怕。' },
+        { grade: 'V', name: '非凡',   min: 95, color: '#8b5cf6', tip: '高出预期，知识点已经连成片。' },
+        { grade: 'S', name: '卓越',   min: 90, color: '#0ea5e9', tip: '掌握得很牢，再抠一抠错题就更稳了。' },
+        { grade: 'A', name: '优秀',   min: 80, color: '#16a34a', tip: '基础扎实，个别知识点还要回炉。' },
+        { grade: 'B', name: '良好',   min: 70, color: '#f59e0b', tip: '大框架有了，细节还要补。' },
+        { grade: 'C', name: '及格',   min: 60, color: '#f97316', tip: '刚过线，错题值得再过一遍。' },
+        { grade: 'F', name: '不及格', min: 0,  color: '#ef4444', tip: '别急，先背一遍再练，进步会很快。' }
+      ]
+    },
+    arc: {
+      key: 'arc', label: 'Arc', order: 'EX+ EX AA A B C TrackLost',
+      grades: [
+        { grade: 'EX+',       name: '极境',   min: 98, color: '#fbbf24', tip: '几乎全对，稳得像标准答案。' },
+        { grade: 'EX',        name: '卓越',   min: 95, color: '#a78bfa', tip: '非常出色，离满分只差一点细节。' },
+        { grade: 'AA',        name: '优秀',   min: 90, color: '#38bdf8', tip: '掌握得很牢，再抠一抠错题就更稳了。' },
+        { grade: 'A',         name: '良好',   min: 80, color: '#22c55e', tip: '基础扎实，个别知识点还要回炉。' },
+        { grade: 'B',         name: '中等',   min: 70, color: '#84cc16', tip: '过了及格线，错题值得再过一遍。' },
+        { grade: 'C',         name: '及格',   min: 60, color: '#fb923c', tip: '还差一口气，把错题刷完再战一轮。' },
+        { grade: 'TrackLost', name: '迷失',   min: 0,  color: '#ef4444', tip: '节奏丢了不要紧，回头背一遍再开始。' }
+      ]
+    }
+  };
+  function sortGrades(list) {
+    return list.slice().sort((a, b) => (Number(b.min) || 0) - (Number(a.min) || 0));
+  }
+  /* scheme 可以是：预设名 / 档位数组 / { grades: [...] } / { preset, custom } / 空（= 默认） */
+  function resolveGrades(scheme) {
+    if (scheme == null) return EVAL_GRADES;
+    if (Array.isArray(scheme)) return scheme.length ? sortGrades(scheme) : EVAL_GRADES;
+    if (typeof scheme === 'string') return (EVAL_PRESETS[scheme] || EVAL_PRESETS.default).grades;
+    if (scheme.preset === 'custom' && scheme.custom && Array.isArray(scheme.custom.grades) && scheme.custom.grades.length) {
+      return sortGrades(scheme.custom.grades);
+    }
+    if (Array.isArray(scheme.grades) && scheme.grades.length) return sortGrades(scheme.grades);
+    if (scheme.preset) return (EVAL_PRESETS[scheme.preset] || EVAL_PRESETS.default).grades;
+    return EVAL_GRADES;
+  }
+  function evalGrade(rate, scheme) {
+    const list = resolveGrades(scheme);
     const r = Math.max(0, Math.min(100, Number(rate) || 0));
-    const hit = EVAL_GRADES.find((x) => r >= x.min) || EVAL_GRADES[EVAL_GRADES.length - 1];
-    return { grade: hit.grade, name: hit.name, color: hit.color, tip: hit.tip, rate: r };
+    const hit = list.find((x) => r >= (Number(x.min) || 0)) || list[list.length - 1];
+    return {
+      grade: hit.grade, name: hit.name, color: hit.color || '#3b82f6', tip: hit.tip || '',
+      min: Number(hit.min) || 0, rate: r
+    };
   }
 
-  /* 一次练习结果（result.details 里是 {q, g}）→ 四题型各自得分 + 错题占比 + 等级。
+  /* 一次练习结果（result.details 里是 {q, g}）→ 四题型各自得分/正确率 + 错误率 + 用时 + 等级。
    * 错题 = 除「答对」以外的全部（答错 / 部分正确 / 未作答）。 */
-  function evalStats(result) {
+  function evalStats(result, scheme) {
     const r = result || {};
     const details = Array.isArray(r.details) ? r.details : [];
     const rows = {};
@@ -732,7 +781,8 @@
       return Object.assign({}, row, {
         score: Math.round(row.score * 100) / 100,
         max: Math.round(row.max * 100) / 100,
-        rate: row.max ? Math.round(row.score / row.max * 1000) / 10 : 0
+        rate: row.max ? Math.round(row.score / row.max * 1000) / 10 : 0,
+        acc: row.n ? Math.round(row.right / row.n * 1000) / 10 : 0
       });
     });
     const total = details.length ? details.length : (Number(r.total) || 0);
@@ -740,12 +790,17 @@
     const max = Number(r.max) || 0;
     const rate = max ? Math.round(score / max * 1000) / 10 : 0;
     const wrongPct = total ? Math.round(count.wrong / total * 1000) / 10 : 0;
-    const grade = evalGrade(rate);
+    const usedMs = Math.max(0, Number(r.usedMs) || 0);
+    const avgSec = total ? Math.round(usedMs / 1000 / total * 10) / 10 : 0;
+    /* 速度维度：每题 ≤ 15 秒满分 100，此后每秒扣 2 分，≥ 65 秒归零 */
+    const speed = Math.round(Math.max(0, Math.min(100, 100 - Math.max(0, avgSec - 15) * 2)));
+    const grade = evalGrade(rate, scheme);
     return Object.assign({}, grade, {
       score: Math.round(score * 100) / 100,
       max: Math.round(max * 100) / 100,
       total, right: count.right, wrong: count.wrong, half: count.half, empty: count.empty,
-      wrongPct, types
+      wrongPct, errorPct: wrongPct, accuracy: Math.round((100 - wrongPct) * 10) / 10,
+      usedMs, avgSec, speed, types, grades: resolveGrades(scheme)
     });
   }
 
@@ -1726,7 +1781,8 @@
     shuffle, pickQuestions, filterQuestions, clampCounts, hashSeed, rndOf, randomSeed, buildIndex,
     stemKey, questionKey, dedupeByStem, allocate,
     uid, normalizeQuestion, normalizeBank, countTypes, diffCounts, mergeBank, updateBank,
-    summarize, fmtDuration, fmtClock, EVAL_GRADES, evalGrade, evalStats, questionText, shareText,
+    summarize, fmtDuration, fmtClock, EVAL_GRADES, EVAL_PRESETS, EVAL_COLORS, resolveGrades,
+    evalGrade, evalStats, questionText, shareText,
     dedupeReport, parseCSV, trendPoints, wrongList, recordWrong, qrMatrix,
     parseText, parseJSONLoose, bankFromJSON, toPlain,
     texHtml, mixHtml, stripTex

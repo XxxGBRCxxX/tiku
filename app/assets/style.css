@@ -758,8 +758,35 @@ sub { vertical-align: sub; }
   font: 600 12.5px/1 var(--mono); color: var(--fg-2);
   background: var(--bg-3); padding: 5px 8px; border-radius: 8px; white-space: nowrap;
 }
-.qcopy, .res-copy { cursor: copy; }
-.qcopy:hover, .res-copy:hover { color: var(--brand); }
+.qlink, .res-link { cursor: pointer; }
+.qlink:hover, .res-link:hover { color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }
+.res-dims {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 10px;
+  margin-top: 8px; font-size: 12.5px; color: var(--fg-2);
+}
+.res-dims .dim { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.res-dims .dim i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+.grade-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.grade-chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px;
+  border-radius: 999px; font-size: 12.5px; line-height: 1.6;
+  border: 1px solid var(--gc, var(--brand)); color: var(--gc, var(--brand));
+  background: color-mix(in srgb, var(--gc, var(--brand)) 12%, transparent);
+}
+.grade-chip b { font-weight: 700; }
+.grade-chip i { font-style: normal; opacity: .78; font-family: var(--mono); font-size: 11px; }
+.ev-rows { display: grid; gap: 8px; margin: 10px 0; }
+.ev-row { display: grid; grid-template-columns: 64px 88px 84px 1fr 34px; gap: 6px; align-items: center; }
+.ev-row input {
+  width: 100%; box-sizing: border-box; padding: 6px 8px; font: inherit; font-size: 13px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg);
+}
+.ev-row input:focus { outline: 2px solid color-mix(in srgb, var(--brand) 35%, transparent); border-color: var(--brand); }
+.ev-row .x { padding: 4px 0; justify-content: center; }
+@media (max-width: 520px) {
+  .ev-row { grid-template-columns: 54px 68px 66px 1fr 30px; gap: 4px; }
+  .ev-row input { padding: 6px 5px; font-size: 12.5px; }
+}
 .meta-tools { margin-left: auto; display: inline-flex; gap: 10px; align-items: center; }
 .linkbtn {
   border: 0; background: transparent; color: var(--fg-3);

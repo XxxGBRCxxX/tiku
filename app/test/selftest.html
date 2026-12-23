@@ -414,6 +414,44 @@
         eq('评级统计：得分率 65 → D', ev.grade, 'D');
         eq('评级统计：错题 2 / 4 = 50%', ev.wrongPct, 50);
         eq('评级统计：单选 2 题 50/50', [ev.types[0].type, ev.types[0].n, ev.types[0].score, ev.types[0].max], ['single', 2, 50, 50]);
+        eq('评级统计：单选正确率 100%', ev.types[0].acc, 100);
+        eq('评级统计：多选正确率 0%（半对不算答对）', ev.types[1].acc, 0);
+        eq('评级统计：判断正确率 0%', ev.types[2].acc, 0);
+        eq('评级统计：填空题未考 n=0', [ev.types[3].n, ev.types[3].acc], [0, 0]);
+        eq('评级统计：正确率 = 100 - 错误率', ev.accuracy, 50);
+        eq('评级统计：无用时 → 均速 0 / 速度分 100', [ev.avgSec, ev.speed], [0, 100]);
+        eq('评级统计：默认方案 6 档', ev.grades.length, 6);
+        eq('预设 Phi：98 → φ', C.evalGrade(98, 'phi').grade, 'φ');
+        eq('预设 Phi：95 → V', C.evalGrade(95, 'phi').grade, 'V');
+        eq('预设 Phi：90 → S', C.evalGrade(90, 'phi').grade, 'S');
+        eq('预设 Phi：89.9 → A', C.evalGrade(89.9, 'phi').grade, 'A');
+        eq('预设 Phi：60 → C', C.evalGrade(60, 'phi').grade, 'C');
+        eq('预设 Phi：59.9 → F', C.evalGrade(59.9, 'phi').grade, 'F');
+        eq('预设 Arc：98 → EX+', C.evalGrade(98, 'arc').grade, 'EX+');
+        eq('预设 Arc：95 → EX', C.evalGrade(95, 'arc').grade, 'EX');
+        eq('预设 Arc：90 → AA', C.evalGrade(90, 'arc').grade, 'AA');
+        eq('预设 Arc：80 → A', C.evalGrade(80, 'arc').grade, 'A');
+        eq('预设 Arc：79.9 → B', C.evalGrade(79.9, 'arc').grade, 'B');
+        eq('预设 Arc：60 → C', C.evalGrade(60, 'arc').grade, 'C');
+        eq('预设 Arc：59.9 → TrackLost', C.evalGrade(59.9, 'arc').grade, 'TrackLost');
+        eq('预设档位数', [C.resolveGrades('default').length, C.resolveGrades('phi').length, C.resolveGrades('arc').length], [6, 7, 7]);
+        var custom = { grades: [
+          { grade: '甲', name: '顶尖', min: 80, color: '#123456' },
+          { grade: '乙', name: '一般', min: 40, color: '#654321' },
+          { grade: '丙', name: '垫底', min: 0, color: '#000000' }
+        ] };
+        eq('自定义方案：85 → 甲', C.evalGrade(85, custom).grade, '甲');
+        eq('自定义方案：79.9 → 乙', C.evalGrade(79.9, custom).grade, '乙');
+        eq('自定义方案：39.9 → 丙', C.evalGrade(39.9, custom).grade, '丙');
+        eq('自定义方案：名称与颜色跟随', [C.evalGrade(50, custom).name, C.evalGrade(50, custom).color], ['一般', '#654321']);
+        eq('自定义方案乱序也能按分数线评', C.evalGrade(85, [custom.grades[2], custom.grades[0], custom.grades[1]]).grade, '甲');
+        var evT = C.evalStats(Object.assign({}, result, { usedMs: 240000 }), 'arc');
+        eq('评级统计按方案出等级（Arc 65 → C）', evT.grade, 'C');
+        eq('用时 240 秒 / 4 题 → 均速 60 秒', evT.avgSec, 60);
+        eq('均速 60 秒 → 速度分 10', evT.speed, 10);
+        var evFast = C.evalStats(Object.assign({}, result, { usedMs: 40000 }), 'phi');
+        eq('均速 10 秒 → 速度分 100', evFast.speed, 100);
+        eq('评级统计按方案出等级（Phi 65 → C）', evFast.grade, 'C');
 
         var q1 = { id: 'x', type: 'single', stem: '极限 lim(x→0) sinx/x =（ ）',
           options: [{ key: 'A', text: '0' }, { key: 'B', text: '1' }], answer: ['B'], analysis: '重要极限', score: 2 };
