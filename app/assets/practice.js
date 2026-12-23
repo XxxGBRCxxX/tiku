@@ -1311,6 +1311,7 @@
         TK.render(); saveSession();
         if (q.type === 'single' && S.feedback === 'per' && TK.state().prefs.autoNext) {
           S.judged[q.id] = gradeNow(q); noteStreak(S.judged[q.id]); TK.render(); saveSession();
+          if (S.judged[q.id].verdict !== 'right') break;
           cancelPendingNext();
           var at0 = S.idx;
           pendingNext = setTimeout(function () {
@@ -1325,6 +1326,7 @@
         TK.render(); saveSession();
         if (S.feedback === 'per' && S.mode !== 'recite' && TK.state().prefs.autoNext) {
           S.judged[q.id] = gradeNow(q); noteStreak(S.judged[q.id]); TK.render(); saveSession();
+          if (S.judged[q.id].verdict !== 'right') break;
           cancelPendingNext();
           var at1 = S.idx;
           pendingNext = setTimeout(function () {
@@ -1681,11 +1683,13 @@
       var g = S.judged[q.id];
       noteStreak(g);
       var msg = g.verdict === 'right' ? '答对 +' + round2(g.score) + ' 分'
-        : g.verdict === 'half' ? '部分正确 +' + round2(g.score) + ' 分'
-        : g.verdict === 'empty' ? '未作答 0 分' : '答错 0 分';
+        : g.verdict === 'half' ? '部分正确 +' + round2(g.score) + ' 分（看完解析按空格继续）'
+        : g.verdict === 'empty' ? '未作答 0 分（看完解析按空格继续）' : '答错 0 分（看完解析按空格继续）';
       saveSession();
       TK.render();
       TK.toast(msg, g.ok ? 'ok' : 'warn');
+      /* 只有答对才自动下一题；答错 / 部分正确 / 未作答留在本题看解析 */
+      if (g.verdict !== 'right') return;
       var at = S.idx;
       pendingNext = setTimeout(function () {
         pendingNext = null;
