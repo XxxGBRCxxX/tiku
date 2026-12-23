@@ -840,3 +840,10 @@ sub { vertical-align: sub; }
 }
 .combo.hot { color: #b45309; background: rgba(245, 158, 11, .18); }
 [data-theme="dark"] .combo.hot { color: #fbbf24; }
+
+/* 做题页工具条：随机选 / 复制题目 / 分享 / 答题卡，四等分水平排在上题-提交-下一题下方 */
+.tool-bar {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px; margin: 2px 0 10px;
+}
+.tool-bar .btn { padding: 8px 4px; font-size: 13px; white-space: nowrap; }

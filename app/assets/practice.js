@@ -536,12 +536,7 @@
         (live.pct == null ? '—' : live.pct + '%') + '</span>' : '') +
       (perLive ? '<span class="combo' + (streakN >= 3 ? ' hot' : '') + '" id="comboText" title="连续答对（答错清零），最高连对 ' +
         (S.best || 0) + '">连对 ' + streakN + '</span>' : '') +
-      '<span class="meta-tools">' +
-      (canRand ? '<button class="linkbtn" data-act="randAns" title="随机选一个答案（先代你选上，自己确认后再提交）">随机选</button>' : '') +
-      '<button class="linkbtn" data-act="copyQ" title="复制题目（题干和选项）">复制题目</button>' +
-      '<button class="linkbtn" data-act="shareQ" title="分享这道题的卡片图">分享</button>' +
-      '<button class="linkbtn" data-act="toggleSheet" title="展开/折叠答题卡">答题卡' + (sheetOpen ? ' ▾' : ' ▸') + '</button>' +
-      '</span></div>' +
+'</div>' +
       '<article class="qcard">' +
       '<div class="qstem qcopy" data-act="copyQ" title="点击复制题目">' + M(q.stem) + '</div>' +
       body + fb +
@@ -552,6 +547,12 @@
         ? '<button class="btn pri" data-act="check">提交本题</button>' : '') +
       (last ? '<button class="btn pri" data-act="submit">交卷</button>'
         : '<button class="btn pri" data-act="next">下一题</button>') +
+      '</div>' +
+      '<div class="tool-bar">' +
+      '<button class="btn sm" data-act="randAns" title="随机选一个答案；每点一次都重新随机，且与当前所选不同"' + (canRand ? '' : ' disabled') + '>随机选</button>' +
+      '<button class="btn sm" data-act="copyQ" title="复制题目（题干和选项）">复制题目</button>' +
+      '<button class="btn sm" data-act="shareQ" title="分享这道题的卡片图">分享</button>' +
+      '<button class="btn sm" data-act="toggleSheet" title="展开/折叠答题卡">答题卡' + (sheetOpen ? ' ▾' : ' ▸') + '</button>' +
       '</div>' +
       (sheetOpen
         ? '<div class="navigator">' + S.questions.map(function (qq, i) {
@@ -1341,23 +1342,39 @@
         if (q.type === 'single' || q.type === 'multiple') {
           var opts = q.options || [];
           if (!opts.length) break;
+          var allKeys = opts.map(function (o) { return o.key; });
           if (q.type === 'single') {
-            picked = opts[Math.floor(Math.random() * opts.length)].key;
+            /* 每次点击都重新随机，尽量避开当前已选的那个 */
+            var curK = (a.keys && a.keys[0]) || '';
+            var cand = allKeys.filter(function (kk) { return kk !== curK; });
+            if (!cand.length) cand = allKeys;
+            picked = cand[Math.floor(Math.random() * cand.length)];
             a.keys = [picked];
           } else {
+            /* 多选题：随机 1 ～ N-1 个，且与当前已选组合不同 */
             var n = opts.length;
-            var cnt = n <= 1 ? 1 : 1 + Math.floor(Math.random() * (n - 1));
-            var pool = opts.map(function (o) { return o.key; });
-            var pick = [];
-            for (var k2 = 0; k2 < cnt && pool.length; k2++) {
-              pick.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+            var curSig = (a.keys || []).slice().sort().join(',');
+            var pick = null;
+            for (var tries = 0; tries < 16; tries++) {
+              var cnt = n <= 1 ? 1 : 1 + Math.floor(Math.random() * (n - 1));
+              var pool = allKeys.slice();
+              var p = [];
+              for (var k2 = 0; k2 < cnt && pool.length; k2++) {
+                p.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+              }
+              p.sort();
+              if (p.join(',') !== curSig) { pick = p; break; }
             }
-            pick.sort();
+            if (!pick) {
+              pick = allKeys.slice();
+              pick.splice(0, Math.max(1, n - 1));
+            }
             a.keys = pick;
             picked = pick.join('');
           }
         } else if (q.type === 'judge') {
-          a.judge = Math.random() < 0.5 ? 'T' : 'F';
+          /* 判断题每次点都翻到另一边（还没选过就随机） */
+          a.judge = a.judge ? (a.judge === 'T' ? 'F' : 'T') : (Math.random() < 0.5 ? 'T' : 'F');
           picked = a.judge === 'T' ? '对' : '错';
         } else break;
         TK.render(); saveSession();
