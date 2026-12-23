@@ -828,3 +828,15 @@ sub { vertical-align: sub; }
 .tr-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
 .tr-dot.tr-a { background: var(--brand); }
 .tr-dot.tr-b { background: var(--ok); }
+
+/* ---------- 本批：实时正确率 / 连对 / 随机选 ---------- */
+.live-stat {
+  font: 600 12px/1 var(--mono); color: var(--ok);
+  background: var(--ok-soft); padding: 3px 7px; border-radius: 999px; white-space: nowrap;
+}
+.combo {
+  font: 600 12px/1 var(--mono); color: var(--fg-2);
+  background: var(--bg-3); padding: 3px 7px; border-radius: 999px; white-space: nowrap;
+}
+.combo.hot { color: #b45309; background: rgba(245, 158, 11, .18); }
+[data-theme="dark"] .combo.hot { color: #fbbf24; }

@@ -39,6 +39,7 @@
       startedAt: S.startedAt, remainMs: S.deadline ? Math.max(0, S.deadline - Date.now()) : 0,
       usedMs: elapsedMs(),
       seed: S.seed, chapters: S.chapters, tags: S.tags, diffs: S.diffs,
+      streak: S.streak || 0, best: S.best || 0,
       at: Date.now()
     });
   }
@@ -341,6 +342,7 @@
       limitMs: (cfg.limitMin || 0) * 60000,
       deadline: cfg.limitMin ? Date.now() + cfg.limitMin * 60000 : 0,
       sheetOpen: TK.state().prefs.sheetOpen !== false,
+      streak: 0, best: 0,
       submitted: false, result: null
     };
     if (cfg.resume) {
@@ -352,6 +354,8 @@
       S.startedAt = Number(r.startedAt) || S.startedAt;
       S.activeMs = Math.max(0, Number(r.usedMs) || 0);
       S.activeSince = Date.now();
+      S.streak = Number(r.streak) || 0;
+      S.best = Math.max(Number(r.best) || 0, S.streak);
       if (S.limitMs > 0) {
         var left = Number(r.remainMs);
         S.deadline = Date.now() + (left > 0 ? left : 0);
@@ -417,6 +421,25 @@
     return g;
   }
 
+  /* ---------------- 实时正确率 / 连对 ---------------- */
+  function liveStats() {
+    var j = 0, r = 0;
+    if (S) S.questions.forEach(function (q) {
+      var g = S.judged[q.id];
+      if (g) { j++; if (g.verdict === 'right') r++; }
+    });
+    return { judged: j, right: r, pct: j ? Math.round(r / j * 100) : null };
+  }
+  function noteStreak(g) {
+    if (!S) return;
+    if (g.verdict === 'right') {
+      S.streak = (Number(S.streak) || 0) + 1;
+      if (S.streak > (Number(S.best) || 0)) S.best = S.streak;
+    } else if (g.verdict !== 'manual') {
+      S.streak = 0;
+    }
+  }
+
   /* ---------------- 视图：作答 ---------------- */
 
   TK.VIEWS.practice = function () {
@@ -431,6 +454,11 @@
     var total = S.questions.length;
     var doneN = S.questions.filter(answered).length;
     var sheetOpen = S.sheetOpen !== false;
+    var perLive = S.mode !== 'recite' && S.feedback === 'per';
+    var live = liveStats();
+    var streakN = Number(S.streak) || 0;
+    var canRand = !judged && S.mode !== 'recite' &&
+      (q.type === 'single' || q.type === 'multiple' || q.type === 'judge');
     /* 考试模式（或「交卷后看答案」）：答题卡把没作答的格子标出来 */
     var isExam = S.mode === 'exam' || S.feedback === 'end';
 
@@ -504,7 +532,12 @@
       '<span class="chip t-' + q.type + '">' + typeLabel(q.type) + '</span>' +
       (q.type === 'multiple' && C.partialOf(q) ? '<span class="chip">少选得 ' + C.partialOf(q) + ' 分/项</span>' : '') +
       '<span class="muted">已答 ' + doneN + '</span>' +
+      (perLive ? '<span class="live-stat" id="accText" title="本次已判 ' + live.judged + ' 题，对 ' + live.right + ' 题">正确率 ' +
+        (live.pct == null ? '—' : live.pct + '%') + '</span>' : '') +
+      (perLive ? '<span class="combo' + (streakN >= 3 ? ' hot' : '') + '" id="comboText" title="连续答对（答错清零），最高连对 ' +
+        (S.best || 0) + '">连对 ' + streakN + '</span>' : '') +
       '<span class="meta-tools">' +
+      (canRand ? '<button class="linkbtn" data-act="randAns" title="随机选一个答案（先代你选上，自己确认后再提交）">随机选</button>' : '') +
       '<button class="linkbtn" data-act="copyQ" title="复制题目（题干和选项）">复制题目</button>' +
       '<button class="linkbtn" data-act="shareQ" title="分享这道题的卡片图">分享</button>' +
       '<button class="linkbtn" data-act="toggleSheet" title="展开/折叠答题卡">答题卡' + (sheetOpen ? ' ▾' : ' ▸') + '</button>' +
@@ -568,6 +601,7 @@
       else if (g.verdict === 'empty') empty++;
       else if (g.verdict === 'manual') half++;
       else wrong++;
+      if (!S.judged[q.id]) { S.judged[q.id] = g; noteStreak(g); }
       return { q: q, g: g };
     });
     S.submitted = true;
@@ -578,6 +612,7 @@
       max: Math.round(totalMax * 100) / 100,
       right: right, wrong: wrong, half: half, empty: empty,
       usedMs: used,
+      best: S.best || 0,
       details: details,
       auto: !!auto
     };
@@ -587,6 +622,7 @@
       at: new Date().toISOString(), bankId: S.bankId, bankName: S.bankName,
       mode: S.mode, total: S.result.total, score: S.result.score, max: S.result.max,
       right: right, wrong: wrong, half: half, empty: empty, usedMs: S.result.usedMs,
+      best: S.best || 0,
       seed: S.seed || '', chapters: S.chapters || [], tags: S.tags || [], diffs: S.diffs || []
     });
     if (st.records.length > 500) st.records = st.records.slice(-500);
@@ -636,7 +672,8 @@
       '<div class="rate">得分率 ' + rate + '%' +
       '<span class="grade-badge" style="--gc:' + ev.color + '">评级 ' + ev.grade + ' · ' + ev.name + '</span></div>' +
       '<div class="res-meta"><span>共 ' + r.total + ' 题</span><span>对 ' + r.right + '</span>' +
-      '<span>半对 ' + r.half + '</span><span>错 ' + r.wrong + '</span><span>用时 ' + C.fmtClock(r.usedMs) + '</span></div>' +
+      '<span>半对 ' + r.half + '</span><span>错 ' + r.wrong + '</span><span>用时 ' + C.fmtClock(r.usedMs) + '</span>' +
+      (r.best ? '<span>最高连对 ' + r.best + '</span>' : '') + '</div>' +
       (r.auto ? '<p class="hint">时间到自动交卷。</p>' : '') +
       (r.movedOut ? '<p class="hint moved-out">错题本：有 ' + r.movedOut + ' 道题连续答对 ' + (r.wrongClearN || 2) + ' 次，已移出错题本。</p>' : '') +
       (S.seed ? '<p class="seed-line">种子 <code>' + esc(S.seed) + '</code>' +
@@ -1273,7 +1310,7 @@
         }
         TK.render(); saveSession();
         if (q.type === 'single' && S.feedback === 'per' && TK.state().prefs.autoNext) {
-          S.judged[q.id] = gradeNow(q); TK.render(); saveSession();
+          S.judged[q.id] = gradeNow(q); noteStreak(S.judged[q.id]); TK.render(); saveSession();
           cancelPendingNext();
           var at0 = S.idx;
           pendingNext = setTimeout(function () {
@@ -1287,7 +1324,7 @@
         a.judge = t.getAttribute('data-v');
         TK.render(); saveSession();
         if (S.feedback === 'per' && S.mode !== 'recite' && TK.state().prefs.autoNext) {
-          S.judged[q.id] = gradeNow(q); TK.render(); saveSession();
+          S.judged[q.id] = gradeNow(q); noteStreak(S.judged[q.id]); TK.render(); saveSession();
           cancelPendingNext();
           var at1 = S.idx;
           pendingNext = setTimeout(function () {
@@ -1296,6 +1333,35 @@
           }, 650);
         }
         break;
+      case 'randAns': {
+        if (!q || !a) break;
+        var picked = '';
+        if (q.type === 'single' || q.type === 'multiple') {
+          var opts = q.options || [];
+          if (!opts.length) break;
+          if (q.type === 'single') {
+            picked = opts[Math.floor(Math.random() * opts.length)].key;
+            a.keys = [picked];
+          } else {
+            var n = opts.length;
+            var cnt = n <= 1 ? 1 : 1 + Math.floor(Math.random() * (n - 1));
+            var pool = opts.map(function (o) { return o.key; });
+            var pick = [];
+            for (var k2 = 0; k2 < cnt && pool.length; k2++) {
+              pick.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+            }
+            pick.sort();
+            a.keys = pick;
+            picked = pick.join('');
+          }
+        } else if (q.type === 'judge') {
+          a.judge = Math.random() < 0.5 ? 'T' : 'F';
+          picked = a.judge === 'T' ? '对' : '错';
+        } else break;
+        TK.render(); saveSession();
+        TK.toast('随机选了 ' + picked);
+        break;
+      }
       case 'check':
         flowNext();
         break;
@@ -1548,31 +1614,53 @@
     if (t.id === 'edSearch') { editing.search = t.value; TK.render(); document.getElementById('edSearch').focus(); return; }
   });
 
-  /* 键盘：1–9 选 A–I，←/→ 翻页，回车提交/下一题 */
+  /* 键盘：1–9 或 A–I 选选项（多选再按一次取消），判断题 1/2 或 T/F 或 A/B，
+     空格/回车提交或下一题，←/→ 翻题 */
   document.addEventListener('keydown', function (e) {
     if (TK.route().view !== 'practice' || !S || S.submitted) return;
     if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var mw = document.getElementById('modalWrap');
+    if (mw && !mw.hidden) return;
     var q = cur(); if (!q) return;
-    if (/^[1-9]$/.test(e.key) && (q.type === 'single' || q.type === 'multiple')) {
-      var key = String.fromCharCode(64 + Number(e.key));
-      if (q.options.some(function (o) { return o.key === key; })) {
+    var k = e.key;
+    if ((q.type === 'single' || q.type === 'multiple') && k.length === 1) {
+      var key = '';
+      if (/^[1-9]$/.test(k)) key = String.fromCharCode(64 + Number(k));
+      else if (/^[a-iA-I]$/.test(k)) key = k.toUpperCase();
+      if (key && q.options.some(function (o) { return o.key === key; })) {
         e.preventDefault();
-        (function () {
-          var a = curAns(q);
-          if (q.type === 'single') a.keys = [key];
-          else { var i = a.keys.indexOf(key); if (i >= 0) a.keys.splice(i, 1); else a.keys.push(key); }
-          TK.render(); saveSession();
-        })();
+        if (e.repeat) return;
+        var a = curAns(q);
+        if (q.type === 'single') a.keys = [key];
+        else {
+          var i = a.keys.indexOf(key);
+          if (i >= 0) a.keys.splice(i, 1); else a.keys.push(key);
+          a.keys.sort();
+        }
+        TK.render(); saveSession();
+        return;
       }
-    } else if ((e.key === '1' || e.key === '2' || e.key === 't' || e.key === 'T' || e.key === 'f' || e.key === 'F') && q.type === 'judge') {
+    }
+    if (q.type === 'judge') {
+      var jv = '';
+      if (k === '1' || k === 't' || k === 'T' || k === '对' || k === 'a' || k === 'A') jv = 'T';
+      else if (k === '2' || k === 'f' || k === 'F' || k === '错' || k === 'b' || k === 'B') jv = 'F';
+      if (jv) {
+        e.preventDefault();
+        if (e.repeat) return;
+        curAns(q).judge = jv;
+        TK.render(); saveSession();
+        return;
+      }
+    }
+    if (k === ' ' || k === 'Spacebar' || e.code === 'Space') {
       e.preventDefault();
-      curAns(q).judge = (e.key === '1' || e.key === 't' || e.key === 'T') ? 'T' : 'F';
-      TK.render(); saveSession();
-    } else if (e.key === 'ArrowRight') { cancelPendingNext(); nextQ(); }
-    else if (e.key === 'ArrowLeft' && S.idx > 0) { cancelPendingNext(); S.idx--; TK.render(); saveSession(); }
-    else if (e.key === 'Enter') flowNext();
+      if (!e.repeat) flowNext();
+    } else if (k === 'ArrowRight') { cancelPendingNext(); nextQ(); }
+    else if (k === 'ArrowLeft') { cancelPendingNext(); if (S.idx > 0) { S.idx--; TK.render(); saveSession(); } }
+    else if (k === 'Enter') { e.preventDefault(); flowNext(); }
   });
-
   function nextQ() {
     if (!S) return;
     if (S.idx < S.questions.length - 1) { S.idx++; TK.render(); saveSession(); }
@@ -1591,6 +1679,7 @@
     if (S.feedback === 'per' && S.mode !== 'recite' && !S.judged[q.id]) {
       S.judged[q.id] = gradeNow(q);
       var g = S.judged[q.id];
+      noteStreak(g);
       var msg = g.verdict === 'right' ? '答对 +' + round2(g.score) + ' 分'
         : g.verdict === 'half' ? '部分正确 +' + round2(g.score) + ' 分'
         : g.verdict === 'empty' ? '未作答 0 分' : '答错 0 分';
