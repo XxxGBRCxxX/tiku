@@ -536,6 +536,40 @@
         })());
       })();
 
+      (function () {
+        /* 本批：图片 markdown、评价权重 */
+        var mh = C.mixHtml('看图 ![示意图](https://example.com/a.png) 结束');
+        ok('图片 markdown 转成 img 标签', mh.indexOf('<img class="qimg"') >= 0 && mh.indexOf('src="https://example.com/a.png"') >= 0, mh);
+        var bad = C.mixHtml('![x](javascript:alert(1))');
+        ok('非 http/data 图片地址不生成 img', bad.indexOf('<img') < 0 && bad.indexOf('![x]') >= 0, bad);
+        var dm = C.mixHtml('数据图 ![图](data:image/png;base64,AAAA)');
+        ok('data:image 图片允许', dm.indexOf('<img class="qimg"') >= 0, dm);
+        ok('stripTex 把图片换成〔图片〕', C.stripTex('前 ![图](https://x/y.png) 后').indexOf('〔图片〕') >= 0, C.stripTex('前 ![图](https://x/y.png) 后'));
+        var imgs = C.mixHtml('$$x^2$$ ![a](https://x/y.png) $$y$$');
+        ok('公式与图片混排共存', imgs.indexOf('<img class="qimg"') >= 0 && imgs.indexOf('<sup>2</sup>') >= 0, imgs);
+
+        var rr = { total: 4, score: 3, max: 4, usedMs: 60000,
+          details: [
+            { q: { type: 'single' }, g: { score: 1, max: 1, verdict: 'right' } },
+            { q: { type: 'single' }, g: { score: 0, max: 1, verdict: 'wrong' } },
+            { q: { type: 'judge' }, g: { score: 1, max: 1, verdict: 'right' } },
+            { q: { type: 'blank' }, g: { score: 1, max: 1, verdict: 'right' } }
+          ] };
+        var e0 = C.evalStats(rr, 'default');
+        eq('不开权重：weighted=false、composite=null', [e0.weighted, e0.composite], [false, null]);
+        eq('不开权重：accuracy=75、completion=100', [e0.accuracy, e0.completion], [75, 100]);
+        eq('均速 15 秒/题 → 速度满分 100', e0.speed, 100);
+        var e1 = C.evalStats(rr, 'default', { on: true, accuracy: 60, speed: 20, completion: 20 });
+        eq('权重归一化 pct', e1.weights.pct, { accuracy: 60, speed: 20, completion: 20 });
+        eq('综合分 = (75*60+100*20+100*20)/100 = 85', e1.composite, 85);
+        eq('综合分作为评级依据', e1.basis, 85);
+        eq('综合分改变评级', e1.grade, C.evalGrade(85, 'default').grade);
+        var e2 = C.evalStats(rr, 'default', { on: false, accuracy: 60, speed: 20, completion: 20 });
+        eq('on=false 时忽略权重', [e2.weighted, e2.basis], [false, 75]);
+        var e3 = C.evalStats(rr, 'default', { on: true, accuracy: 0, speed: 0, completion: 0 });
+        eq('权重全 0 回退到得分率', [e3.weighted, e3.basis], [false, 75]);
+      })();
+
       document.getElementById('out').textContent =
         'PASS ' + pass + ' / FAIL ' + fail + '\n' + log.join('\n');
     }, 80);

@@ -70,6 +70,59 @@
     });
     return true;
   };
+  /* 打开应用时自动接着上次没做完的那份进度（取最近更新的一份） */
+  TK.autoResume = function () {
+    if (S && !S.submitted) return false;
+    var view = (TK.route && TK.route().view) || 'home';
+    if (view !== 'home' && view !== 'practice') return false;
+    var all = sessAll();
+    var best = null, bestId = '';
+    Object.keys(all).forEach(function (id) {
+      var v = all[id];
+      if (!v || !v.ids || !v.ids.length || !bank(id)) return;
+      if (!best || (Number(v.at) || 0) > (Number(best.at) || 0)) { best = v; bestId = id; }
+    });
+    if (!best) return false;
+    if (!TK.resumeSession(bestId)) return false;
+    var n = Math.min(best.ids.length, (Number(best.idx) || 0) + 1);
+    TK.toast('已接着上次继续：第 ' + n + ' / ' + best.ids.length + ' 题');
+    return true;
+  };
+
+  /* ---------------- 收藏 / 笔记 / 标签（全部按题库分开存） ---------------- */
+
+  var STAR_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.6l2.3 4.9 5.2.7-3.8 3.7.9 5.3L12 17.6 7.4 20.2l.9-5.3L4.5 10.2l5.2-.7z" fill="currentColor"/></svg>';
+
+  function isFavQ(bankId, qid) {
+    return !!(bankId && ((TK.state().fav[bankId] || {})[qid]));
+  }
+  function toggleFavQ(qf, bankId) {
+    if (!qf || !bankId) return;
+    var st = TK.state();
+    var f = st.fav[bankId] = st.fav[bankId] || {};
+    if (f[qf.id]) { delete f[qf.id]; TK.toast('已取消收藏'); }
+    else { f[qf.id] = Date.now(); TK.toast('已收藏（键盘 F）'); }
+    TK.save(true);
+    TK.render();
+  }
+  function noteOf(bankId, qid) {
+    var ns = TK.state().notes || {};
+    return (ns[bankId] && ns[bankId][qid]) || null;
+  }
+  function setNote(bankId, qid, text) {
+    if (!bankId || !qid) return;
+    var st = TK.state();
+    if (!st.notes) st.notes = {};
+    var m = st.notes[bankId] = st.notes[bankId] || {};
+    var v = String(text == null ? '' : text);
+    if (!v.trim()) delete m[qid];
+    else m[qid] = { text: v, at: Date.now() };
+    TK.save();
+  }
+  function tagsOf(bankId, qid) {
+    var ms = TK.state().marks || {};
+    return ((ms[bankId] || {})[qid] || []).slice();
+  }
 
   function bank(id) { return TK.bankById(id); }
   function typeLabel(t) { return (C.TYPES[t] || { label: t }).label; }
@@ -559,6 +612,14 @@
     var canPrev = S.idx > 0;
     var last = S.idx === total - 1;
     var isFav = !!(TK.state().fav[S.bankId] || {})[q.id];
+    var note = noteOf(S.bankId, q.id);
+    var noteOpen = !!S.noteOpen;
+    var noteHtml = noteOpen
+      ? '<div class="note-box"><textarea id="noteIn" class="area" rows="3" placeholder="写点笔记：易错点、记忆口诀、老师强调…（自动保存）">' + esc(note ? note.text : '') + '</textarea>' +
+        '<div class="note-foot"><span class="hint">自动保存到本机</span>' +
+        (note ? '<button class="btn ghost sm" data-act="noteDel">清空笔记</button>' : '') + '</div></div>'
+      : (note ? '<button class="note-peek" data-act="toggleNote">笔记：' + esc(note.text.replace(/\s+/g, ' ').slice(0, 60)) + (note.text.length > 60 ? '…' : '') + '</button>' : '');
+    var tags = tagsOf(S.bankId, q.id);
     return '' +
       '<div class="quiz-top">' +
       '<button class="btn ghost sm" data-act="quit">退出</button>' +
@@ -566,8 +627,7 @@
       '<div class="quiz-right">' +
       '<span class="elapsed" id="elapsedText" title="本次练习已用时间">用时 ' + C.fmtClock(elapsedMs()) + '</span>' +
       (S.deadline ? '<span class="timer" id="timerText">' + leftText() + '</span>' : '') +
-      '<button class="star' + (isFav ? ' on' : '') + '" data-act="qFav" title="收藏本题" aria-label="收藏本题">' +
-          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.6l2.3 4.9 5.2.7-3.8 3.7.9 5.3L12 17.6 7.4 20.2l.9-5.3L4.5 10.2l5.2-.7z" fill="currentColor"/></svg></button></div>' +
+      '</div>' +
       '</div>' +
       '<div class="progress"><i style="width:' + Math.round((doneN / total) * 100) + '%"></i></div>' +
       '<div class="quiz-meta"><span>第 ' + (S.idx + 1) + ' / ' + total + ' 题</span>' +
@@ -578,10 +638,11 @@
         (live.pct == null ? '—' : live.pct + '%') + '</span>' : '') +
       (perLive ? '<span class="combo' + (streakN >= 3 ? ' hot' : '') + '" id="comboText" title="连续答对（答错清零），最高连对 ' +
         (S.best || 0) + '">连对 ' + streakN + '</span>' : '') +
-'</div>' +
+      '</div>' +
       '<article class="qcard">' +
+      '<button class="star qstar' + (isFav ? ' on' : '') + '" data-act="qFav" title="' + (isFav ? '取消收藏' : '收藏本题') + '（键盘 F）" aria-label="收藏本题" aria-pressed="' + (isFav ? 'true' : 'false') + '">' + STAR_SVG + '</button>' +
       '<div class="qstem qlink" data-act="bingQ" title="点击在 Bing 搜索这道题">' + M(q.stem) + '</div>' +
-      body + fb +
+      body + fb + noteHtml +
       '</article>' +
       '<div class="quiz-foot">' +
       '<button class="btn" data-act="prev"' + (canPrev ? '' : ' disabled') + '>上一题</button>' +
@@ -594,6 +655,8 @@
       '<button class="btn sm" data-act="randAns" title="随机选一个答案；每点一次都重新随机，且与当前所选不同"' + (canRand ? '' : ' disabled') + '>随机选</button>' +
       '<button class="btn sm" data-act="copyQ" title="复制题目（题干和选项）">复制题目</button>' +
       '<button class="btn sm" data-act="shareQ" title="分享这道题的卡片图">分享</button>' +
+      '<button class="btn sm' + (note ? ' on' : '') + '" data-act="toggleNote" title="给这道题写笔记（自动保存）">笔记' + (note ? ' ●' : '') + '</button>' +
+      '<button class="btn sm' + (tags.length ? ' on' : '') + '" data-act="qTag" title="收藏标签 / 自建分类">标签' + (tags.length ? ' ' + tags.length : '') + '</button>' +
       '<button class="btn sm" data-act="toggleSheet" title="展开/折叠答题卡">答题卡' + (sheetOpen ? ' ▾' : ' ▸') + '</button>' +
       '</div>' +
       (sheetOpen
@@ -692,6 +755,11 @@
     if (p.evalPreset === 'custom' && p.evalCustom && p.evalCustom.grades && p.evalCustom.grades.length) return p.evalCustom;
     return p.evalPreset || 'default';
   }
+  function evalWeights() {
+    var p = (TK.state && TK.state().prefs) || {};
+    var w = p.evalWeights;
+    return w && w.on ? w : null;
+  }
 
   /* 点击题目 → 新标签页打开 Bing 搜索（题干 + 选项） */
   function bingQuery(q) {
@@ -712,7 +780,7 @@
   function resultView() {
     var r = S.result;
     var rate = r.max ? Math.round(r.score / r.max * 1000) / 10 : 0;
-    var ev = C.evalStats(r, evalScheme());
+    var ev = C.evalStats(r, evalScheme(), evalWeights());
     var list = r.details.map(function (d, i) {
       var q = d.q;
       var mine = '';
@@ -720,16 +788,20 @@
       if (q.type === 'single' || q.type === 'multiple') mine = (a.keys || []).join('');
       else if (q.type === 'judge') mine = a.judge === 'T' ? '对' : a.judge === 'F' ? '错' : '';
       else mine = (a.text || []).filter(Boolean).join(' / ');
+      var rFav = isFavQ(S.bankId, q.id);
+      var rNote = noteOf(S.bankId, q.id);
       return '<li class="res-row ' + (d.g.verdict === 'right' ? 'ok' : d.g.verdict === 'half' ? 'half' : 'bad') + '">' +
         '<div class="res-top"><span class="no">' + (i + 1) + '</span>' +
         '<span class="chip t-' + q.type + '">' + typeLabel(q.type) + '</span>' +
         '<button class="btn sm ghost res-tool" data-act="copyQ" data-qid="' + esc(q.id) + '" title="复制这道题">复制</button>' +
         '<button class="btn sm ghost res-tool" data-act="shareQ" data-qid="' + esc(q.id) + '" title="分享这道题">分享</button>' +
+        '<button class="star res-star' + (rFav ? ' on' : '') + '" data-act="qFav" data-qid="' + esc(q.id) + '" title="' + (rFav ? '取消收藏' : '收藏本题') + '" aria-label="收藏本题">' + STAR_SVG + '</button>' +
         '<span class="pts">' + round2(d.g.score) + '/' + round2(d.g.max) + '</span></div>' +
         '<div class="res-stem res-link" data-act="bingQ" data-qid="' + esc(q.id) + '" title="点击在 Bing 搜索这道题">' + M(q.stem) + '</div>' +
         '<div class="res-ans"><span class="mine">你的：' + esc(mine || '未作答') + '</span>' +
         '<span class="right">正确：' + esc(answerText(q)) + '</span></div>' +
         (q.analysis ? '<div class="res-ana">' + M(q.analysis) + '</div>' : '') +
+        (rNote ? '<div class="res-note"><b>笔记：</b>' + esc(rNote.text) + '</div>' : '') +
         '</li>';
     }).join('');
     return '' +
@@ -750,6 +822,7 @@
       '<div class="row wrap">' +
       '<button class="btn pri" data-act="again">再练一次</button>' +
       '<button class="btn" data-act="evalImg">生成评价图</button>' +
+      '<button class="btn" data-act="shareResult">分享成绩</button>' +
       '<button class="btn" data-act="wrongAfter">只看错题</button>' +
       '<button class="btn ghost" data-act="home">回题库</button>' +
       '</div>' +
@@ -767,6 +840,7 @@
     });
     out += '<span class="dim">错误率 ' + ev.wrongPct + '%</span>';
     out += '<span class="dim">均速 ' + ev.avgSec + ' 秒/题</span>';
+    if (ev.weighted) out += '<span class="dim dim-w">综合分 ' + ev.composite + '%（正确率 ' + ev.accuracy + '% × ' + ev.weights.pct.accuracy + '% · 速度 ' + ev.speed + ' × ' + ev.weights.pct.speed + '% · 完成率 ' + ev.completion + '% × ' + ev.weights.pct.completion + '%）</span>';
     return '<div class="res-dims">' + out + '</div>';
   }
 
@@ -855,7 +929,7 @@
 
   function drawEval(cv, r, bankName, scale, skin) {
     EP = evalPalette(skin);
-    var ev = C.evalStats(r, evalScheme());
+    var ev = C.evalStats(r, evalScheme(), evalWeights());
     var sc = scale || 1;
     cv.width = Math.round(EVAL_W * sc); cv.height = Math.round(EVAL_H * sc);
     var ctx = cv.getContext('2d');
@@ -1136,7 +1210,7 @@
   /* 评价图历史（存进 localStorage 的 state.evalHist），用来画进步曲线 */
   function saveEvalHistory() {
     if (!S || !S.result) return;
-    var r = S.result, ev = C.evalStats(r, evalScheme());
+    var r = S.result, ev = C.evalStats(r, evalScheme(), evalWeights());
     var st = TK.state();
     st.evalHist = st.evalHist || [];
     st.evalHist.push({
@@ -1296,7 +1370,7 @@
     var skin = evalSkin();
     var cv = document.createElement('canvas');
     drawEval(cv, S.result, S.bankName, 2, skin);
-    var ev = C.evalStats(S.result, evalScheme());
+    var ev = C.evalStats(S.result, evalScheme(), evalWeights());
     var show = function (src) {
       if (evalBlobUrl && evalBlobUrl !== src) { try { URL.revokeObjectURL(evalBlobUrl); } catch (e) { /* 忽略 */ } }
       evalBlobUrl = src;
@@ -1321,7 +1395,7 @@
   }
   function saveEvalImage() {
     if (!S || !S.result) return;
-    var ev = C.evalStats(S.result, evalScheme());
+    var ev = C.evalStats(S.result, evalScheme(), evalWeights());
     var name = '刷题宝典-评价图-' + ev.grade + '-' + evalStamp() + '.png';
     var cv = document.createElement('canvas');
     drawEval(cv, S.result, S.bankName, 2, evalSkin());
@@ -1365,14 +1439,16 @@
       return '<li class="ed-row"><button class="ed-main" data-act="edEdit" data-qid="' + esc(q.id) + '">' +
         '<span class="chip t-' + q.type + '">' + C.TYPES[q.type].short + '</span>' +
         (q.diff ? '<span class="chip diff d-' + q.diff + '">' + C.diffLabel(q.diff) + '</span>' : '') +
-        (q.diff ? '<span class="chip diff d-' + q.diff + '">' + C.diffLabel(q.diff) + '</span>' : '') +
         '<span class="ed-stem">' + M(C.stripTex(q.stem).slice(0, 60)) + '</span>' +
         '<span class="ed-ans">' + esc(ans.slice(0, 16)) + '</span></button>' +
+        '<button class="mini" data-act="edMove" data-i="' + i + '" data-v="up" title="上移">↑</button>' +
+        '<button class="mini" data-act="edMove" data-i="' + i + '" data-v="down" title="下移">↓</button>' +
+        '<button class="mini" data-act="edDup" data-i="' + i + '" title="复制这道题">复制</button>' +
         '<button class="x" data-act="edDel" data-qid="' + esc(q.id) + '">×</button></li>';
     }).join('');
     return head +
       '<div class="card"><input type="search" class="input" id="edSearch" placeholder="搜索题干…" value="' + esc(editing.search) + '">' +
-      '<p class="hint">共 ' + b.questions.length + ' 题。点一行改题；带「×」的是删除。</p></div>' +
+      '<p class="hint">共 ' + b.questions.length + ' 题。点一行改题；↑↓ 调整顺序、「复制」得到一道新题、「×」删除。</p></div>' +
       '<ul class="ed-list">' + (rows || '<li class="empty">没有匹配的题</li>') + '</ul>';
   };
 
@@ -1396,7 +1472,11 @@
         return '<button class="seg' + (q.diff === d.key ? ' on' : '') + '" data-act="edDiff" data-v="' + d.key + '">' + d.label + '</button>';
       }).join('') + '</div>' +
       '<p class="hint">基础＝套定义/公式；中档＝两步变形；进阶＝综合与陷阱；考研＝变形；拓展＝少见结论。</p></div>' +
-      '<div class="field"><label>题干</label><textarea id="edStem" class="area" rows="3">' + esc(q.stem) + '</textarea></div>' +
+      '<div class="field"><label>题干</label><textarea id="edStem" class="area" rows="3">' + esc(q.stem) + '</textarea>' +
+      '<div class="row wrap"><button class="btn ghost sm" type="button" data-act="edImg" data-target="edStem">插入图片到题干</button>' +
+      '<button class="btn ghost sm" type="button" data-act="edImg" data-target="edAna">插入图片到解析</button>' +
+      '<span class="hint">也可以按 Markdown 写：![说明](https://… 或 data:image/…)</span></div>' +
+      '<div class="ed-prev" id="edPrev">' + (q.stem ? M(q.stem) : '') + '</div></div>' +
       (isChoice ? '<div class="field"><label>选项（点左边的圈设正确答案）</label><div id="edOpts">' +
         opts.map(function (o, i) {
           return '<div class="ed-opt"><label class="pick' + (ansKeys.indexOf(o.key) >= 0 ? ' on' : '') + '">' +
@@ -1699,11 +1779,89 @@
         TK.toast('已清掉上次的进度');
         break;
       case 'qFav': {
+        var qf2 = q || findResultQ(t.getAttribute('data-qid'));
+        if (!qf2 || !S) break;
+        toggleFavQ(qf2, S.bankId);
+        break;
+      }
+      case 'toggleNote':
+        if (!S) break;
+        S.noteOpen = !S.noteOpen;
+        TK.render();
+        if (S.noteOpen) {
+          var ni = document.getElementById('noteIn');
+          if (ni) { ni.focus(); try { ni.setSelectionRange(ni.value.length, ni.value.length); } catch (e0) { /* 忽略 */ } }
+        }
+        return;
+      case 'noteDel': {
+        if (!S) break;
+        var qn = cur() || findResultQ(t.getAttribute('data-qid'));
+        if (!qn) break;
+        setNote(S.bankId, qn.id, '');
+        TK.save(true);
+        TK.render();
+        TK.toast('笔记已清空');
+        return;
+      }
+      case 'qTag':
         if (!q) break;
-        var st = TK.state();
-        var f = st.fav[S.bankId] = st.fav[S.bankId] || {};
-        if (f[q.id]) delete f[q.id]; else f[q.id] = Date.now();
-        TK.save(true); TK.render();
+        openTagModal(q);
+        break;
+      case 'tagToggle': {
+        var tv = t.getAttribute('data-v') || '';
+        var ix = tagDraft.sel.indexOf(tv);
+        if (ix >= 0) tagDraft.sel.splice(ix, 1); else tagDraft.sel.push(tv);
+        renderTagModal(false);
+        break;
+      }
+      case 'tagAddCol': {
+        var nci = document.getElementById('newColName');
+        var nm = nci ? String(nci.value || '').trim().slice(0, 16) : '';
+        if (!nm) { if (nci) nci.focus(); break; }
+        var stN = TK.state();
+        stN.collections = stN.collections || [];
+        if (stN.collections.indexOf(nm) < 0) stN.collections.push(nm);
+        if (tagDraft.sel.indexOf(nm) < 0) tagDraft.sel.push(nm);
+        TK.save(true);
+        renderTagModal(true);
+        TK.toast('已新建分类「' + nm + '」');
+        break;
+      }
+      case 'tagSave': {
+        var tq = findResultQ(t.getAttribute('data-qid')) || cur();
+        var bidT = (S && S.bankId) || '';
+        if (!tq || !bidT) break;
+        var stT = TK.state();
+        var mm = stT.marks[bidT] = stT.marks[bidT] || {};
+        if (tagDraft.sel.length) {
+          mm[tq.id] = tagDraft.sel.slice();
+          var ff2 = stT.fav[bidT] = stT.fav[bidT] || {};
+          if (!ff2[tq.id]) ff2[tq.id] = Date.now();
+          TK.toast('已保存 ' + tagDraft.sel.length + ' 个分类标签');
+        } else {
+          delete mm[tq.id];
+          TK.toast('已清空这道题的分类');
+        }
+        TK.save(true);
+        TK.closeModal();
+        TK.render();
+        break;
+      }
+      case 'shareResult':
+        if (!S || !S.result) break;
+        openResultShare();
+        break;
+      case 'shareResultCopy':
+        TK.copyText(resultShareText() || '', '成绩文案已复制，粘贴发给同学吧');
+        break;
+      case 'shareResultSys': {
+        var rt = resultShareText() || '';
+        if (navigator.share) {
+          navigator.share({ title: '刷题宝典 · 练习成绩', text: rt }).catch(function (err) {
+            if (err && err.name === 'AbortError') return;
+            TK.copyText(rt, '系统分享失败，已复制成绩文案');
+          });
+        } else TK.copyText(rt, '这个浏览器不支持系统分享，已复制成绩文案');
         break;
       }
       case 'copySeed':
@@ -1845,6 +2003,33 @@
       case 'edCancel':
         editing.draft = null; TK.render();
         break;
+      case 'edImg': {
+        var tg = t.getAttribute('data-target') || 'edStem';
+        pickImage(function (dataUrl) { insertImageMd(tg, dataUrl); });
+        break;
+      }
+      case 'edMove': {
+        var em = bank(editing.bankId);
+        if (!em) break;
+        var mi = Number(t.getAttribute('data-i')) || 0;
+        var to = t.getAttribute('data-v') === 'up' ? mi - 1 : mi + 1;
+        if (mi < 0 || mi >= em.questions.length || to < 0 || to >= em.questions.length) break;
+        var tmpq = em.questions[mi]; em.questions[mi] = em.questions[to]; em.questions[to] = tmpq;
+        TK.touchBank(em); TK.save(true); TK.render();
+        break;
+      }
+      case 'edDup': {
+        var ed = bank(editing.bankId);
+        if (!ed) break;
+        var di = Number(t.getAttribute('data-i')) || 0;
+        var srcq = ed.questions[di];
+        if (!srcq) break;
+        var copyq = C.normalizeQuestion(Object.assign({}, JSON.parse(JSON.stringify(srcq)), { id: '' }), 0);
+        ed.questions.splice(di + 1, 0, copyq);
+        TK.touchBank(ed); TK.save(true); TK.render();
+        TK.toast('已复制一道新题，点它进去改');
+        break;
+      }
     }
   });
 
@@ -1870,11 +2055,16 @@
       saveSession();
       return;
     }
+    if (t.id === 'noteIn' && S && !S.submitted) {
+      var qn2 = cur(); if (!qn2) return;
+      setNote(S.bankId, qn2.id, t.value);
+      return;
+    }
     if (t.id === 'edSearch') { editing.search = t.value; TK.render(); document.getElementById('edSearch').focus(); return; }
   });
 
-  /* 键盘：1–9 或 A–I 选选项（多选再按一次取消），判断题 1/2 或 T/F 或 A/B，
-     空格/回车提交或下一题，←/→ 翻题 */
+  /* 键盘：1–9 或 A–I 选选项（多选再按一次取消），判断题 1/2 或 T/b 或 A/B，
+     F 收藏/取消收藏本题，空格/回车提交或下一题，←/→ 翻题 */
   document.addEventListener('keydown', function (e) {
     if (TK.route().view !== 'practice' || !S || S.submitted) return;
     if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
@@ -1883,6 +2073,12 @@
     if (mw && !mw.hidden) return;
     var q = cur(); if (!q) return;
     var k = e.key;
+    if (k === 'f' || k === 'F') {
+      e.preventDefault();
+      if (e.repeat) return;
+      toggleFavQ(q, S.bankId);
+      return;
+    }
     if ((q.type === 'single' || q.type === 'multiple') && k.length === 1) {
       var key = '';
       if (/^[1-9]$/.test(k)) key = String.fromCharCode(64 + Number(k));
@@ -1904,7 +2100,7 @@
     if (q.type === 'judge') {
       var jv = '';
       if (k === '1' || k === 't' || k === 'T' || k === '对' || k === 'a' || k === 'A') jv = 'T';
-      else if (k === '2' || k === 'f' || k === 'F' || k === '错' || k === 'b' || k === 'B') jv = 'F';
+      else if (k === '2' || k === '错' || k === 'b' || k === 'B') jv = 'F';
       if (jv) {
         e.preventDefault();
         if (e.repeat) return;
@@ -1964,6 +2160,102 @@
     var hit = S.result.details.filter(function (d) { return d.q.id === id; })[0];
     return hit ? hit.q : null;
   }
+  /* ---------------- 收藏标签 / 自建分类 ---------------- */
+
+  var tagDraft = { qid: '', sel: [] };
+  function openTagModal(qf) {
+    tagDraft = { qid: qf.id, sel: tagsOf(S.bankId, qf.id) };
+    renderTagModal(false);
+  }
+  function renderTagModal(keepAdd) {
+    var st = TK.state();
+    var cols = (st.collections || []).slice();
+    var chips = cols.length
+      ? cols.map(function (c) {
+          var on = tagDraft.sel.indexOf(c) >= 0;
+          return '<button class="chip-pick tag-pick' + (on ? ' on' : '') + '" data-act="tagToggle" data-v="' + esc(c) + '">' + esc(c) + (on ? ' ✓' : '') + '</button>';
+        }).join('')
+      : '<span class="hint">还没有分类，先在下面新建一个。</span>';
+    TK.modal('收藏标签 / 自建分类',
+      '<p class="hint">给这道题选一个或多个分类（保存后会自动收藏这道题）。</p>' +
+      '<div class="chips tg-chips" id="tagPick">' + chips + '</div>' +
+      '<div class="row"><input type="text" class="input" id="newColName" placeholder="新建分类名，如：易错、考前必看" maxlength="16">' +
+      '<button class="btn" data-act="tagAddCol">新建分类</button></div>' +
+      '<p class="hint">全部分类可以在首页「我的分类」里查看、按分类刷题或删除。</p>',
+      '<button class="btn ghost" data-act="closeModal">取消</button>' +
+      '<button class="btn pri" data-act="tagSave" data-qid="' + esc(tagDraft.qid) + '">保存标签</button>');
+    if (keepAdd) { var ni = document.getElementById('newColName'); if (ni) ni.focus(); }
+  }
+
+  /* ---------------- 分享练习成绩 ---------------- */
+
+  function resultShareText() {
+    if (!S || !S.result) return '';
+    var r = S.result;
+    var ev = C.evalStats(r, evalScheme(), evalWeights());
+    var rate = r.max ? Math.round(r.score / r.max * 100) : 0;
+    return ['【' + S.bankName + '】练习成绩',
+      '得分 ' + r.score + ' / ' + r.max + '（得分率 ' + rate + '%）',
+      '答对 ' + r.right + ' / ' + r.total + ' 题 · 用时 ' + C.fmtClock(r.usedMs) + ' · 均速 ' + ev.avgSec + ' 秒/题',
+      '评级 ' + ev.grade + ' · ' + ev.name + (ev.weighted ? '（综合分 ' + ev.composite + '%）' : ''),
+      '来刷题宝典一起练：' + SITE_URL].join('\n');
+  }
+  function openResultShare() {
+    var txt = resultShareText();
+    TK.modal('分享成绩',
+      '<p class="hint">下面是这次练习的成绩单，复制发给同学，或直接调系统分享。</p>' +
+      '<pre class="share-text" id="resShareText">' + esc(txt) + '</pre>',
+      '<button class="btn ghost" data-act="closeModal">关闭</button>' +
+      '<button class="btn" data-act="shareResultCopy">复制文案</button>' +
+      '<button class="btn" data-act="shareResultSys">系统分享</button>' +
+      '<button class="btn pri" data-act="evalImg">生成评价图</button>');
+  }
+
+  /* ---------------- 编辑器插图 ---------------- */
+
+  function pickImage(cb) {
+    if (typeof document === 'undefined') return;
+    var inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = 'image/*';
+    inp.onchange = function () {
+      var f = inp.files && inp.files[0];
+      if (!f) return;
+      if (f.size > 8 * 1024 * 1024) { TK.toast('图片太大了（超过 8MB），先压缩或换一张', 'err'); return; }
+      var rd = new FileReader();
+      rd.onload = function () {
+        var dataUrl = String(rd.result || '');
+        var img = new Image();
+        img.onload = function () {
+          try {
+            var maxW = 900;
+            if (img.width > maxW) {
+              var cv = document.createElement('canvas');
+              cv.width = maxW;
+              cv.height = Math.max(1, Math.round(img.height * maxW / img.width));
+              cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+              dataUrl = cv.toDataURL('image/jpeg', 0.82);
+            }
+          } catch (e1) { /* 压缩失败就用原图 */ }
+          cb(dataUrl);
+        };
+        img.onerror = function () { cb(dataUrl); };
+        img.src = dataUrl;
+      };
+      rd.readAsDataURL(f);
+    };
+    inp.click();
+  }
+  function insertImageMd(targetId, dataUrl) {
+    var ta = document.getElementById(targetId);
+    if (!ta) return;
+    var md = '![图](' + dataUrl + ')';
+    ta.value = (ta.value || '') + (ta.value ? '\n' : '') + md;
+    var prev = document.getElementById('edPrev');
+    if (prev && targetId === 'edStem') prev.innerHTML = M(ta.value);
+    TK.toast('图片已插入，保存这道题后生效');
+  }
+
   function copyQuestion(q) {
     if (!q) return;
     TK.copyText(C.questionText(q), '题目已复制');
@@ -2160,6 +2452,25 @@
       if (s && document.activeElement !== s) { /* 保持列表不动 */ }
     }
   };
+
+  /* 切到后台 / 锁屏：把手上的进度、笔记都落盘，计时暂停；回来再接着计 */
+  function pauseClock() {
+    if (!S || S.submitted) return;
+    if (S.activeSince) { S.activeMs = elapsedMs(); S.activeSince = 0; }
+    saveSession();
+    if (TK.save) TK.save(true);
+  }
+  function resumeClock() {
+    if (!S || S.submitted) return;
+    if (!S.activeSince) S.activeSince = Date.now();
+  }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) pauseClock(); else resumeClock();
+    });
+    window.addEventListener('pagehide', pauseClock);
+    window.addEventListener('beforeunload', pauseClock);
+  }
 
   /* ---------------- 导 Word / 导文本 ---------------- */
 

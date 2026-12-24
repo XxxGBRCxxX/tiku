@@ -754,7 +754,26 @@
 
   /* 一次练习结果（result.details 里是 {q, g}）→ 四题型各自得分/正确率 + 错误率 + 用时 + 等级。
    * 错题 = 除「答对」以外的全部（答错 / 部分正确 / 未作答）。 */
-  function evalStats(result, scheme) {
+  /* 评价权重：accuracy（正确率）/ speed（速度）/ completion（完成率）三项，加起来归一化到 100% */
+  function normalizeWeights(w) {
+    const o = w && typeof w === 'object' ? w : {};
+    const out = {
+      on: !!o.on,
+      accuracy: Math.max(0, Math.min(100, Math.round(Number(o.accuracy) || 0))),
+      speed: Math.max(0, Math.min(100, Math.round(Number(o.speed) || 0))),
+      completion: Math.max(0, Math.min(100, Math.round(Number(o.completion) || 0)))
+    };
+    const sum = out.accuracy + out.speed + out.completion;
+    if (!out.on || sum <= 0) return null;
+    out.sum = sum;
+    out.pct = {
+      accuracy: Math.round(out.accuracy / sum * 1000) / 10,
+      speed: Math.round(out.speed / sum * 1000) / 10,
+      completion: Math.round(out.completion / sum * 1000) / 10
+    };
+    return out;
+  }
+  function evalStats(result, scheme, weights) {
     const r = result || {};
     const details = Array.isArray(r.details) ? r.details : [];
     const rows = {};
@@ -794,13 +813,20 @@
     const avgSec = total ? Math.round(usedMs / 1000 / total * 10) / 10 : 0;
     /* 速度维度：每题 ≤ 15 秒满分 100，此后每秒扣 2 分，≥ 65 秒归零 */
     const speed = Math.round(Math.max(0, Math.min(100, 100 - Math.max(0, avgSec - 15) * 2)));
-    const grade = evalGrade(rate, scheme);
+    const completion = total ? Math.round((total - count.empty) / total * 1000) / 10 : 0;
+    const accuracy = Math.round((100 - wrongPct) * 10) / 10;
+    const w = normalizeWeights(weights);
+    const composite = w
+      ? Math.round((accuracy * w.accuracy + speed * w.speed + completion * w.completion) / w.sum * 10) / 10
+      : null;
+    const grade = evalGrade(w ? composite : rate, scheme);
     return Object.assign({}, grade, {
       score: Math.round(score * 100) / 100,
       max: Math.round(max * 100) / 100,
       total, right: count.right, wrong: count.wrong, half: count.half, empty: count.empty,
-      wrongPct, errorPct: wrongPct, accuracy: Math.round((100 - wrongPct) * 10) / 10,
-      usedMs, avgSec, speed, types, grades: resolveGrades(scheme)
+      wrongPct, errorPct: wrongPct, accuracy, completion,
+      usedMs, avgSec, speed, types, grades: resolveGrades(scheme),
+      composite, weighted: !!w, weights: w, basis: w ? composite : rate
     });
   }
 
@@ -1591,8 +1617,19 @@
     return texRun(String(src == null ? '' : src));
   }
 
+  /* 题目图片：Markdown 语法 ![说明](地址)。只认 http(s) 与 data:image/…，其余原样显示文字 */
+  function imgSrcOk(src) {
+    return /^https?:\/\/[^\s"'<>()]+$/i.test(src) ||
+      /^data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/=\s]+$/i.test(src);
+  }
+  function imgHtml(alt, src) {
+    var clean = String(src || '').replace(/\s+/g, '');
+    if (!imgSrcOk(clean)) return escT('![' + alt + '](' + src + ')');
+    return '<img class="qimg" src="' + clean.replace(/&/g, '&amp;').replace(/"/g, '&quot;') +
+      '" alt="' + escT(alt || '题目图片') + '" loading="lazy">';
+  }
   /** 混排文本：$…$ 与 $$…$$ 里当公式，其余照原样转义 */
-  function mixHtml(text) {
+  function mixTexOnly(text) {
     var s = String(text == null ? '' : text);
     var out = '';
     var re = /\$\$([\s\S]+?)\$\$|\$([^$]+?)\$/g;
@@ -1608,6 +1645,21 @@
     out += escT(s.slice(last));
     return out;
   }
+  /** 混排文本：先认图片 ![说明](地址)，剩下的片段再按公式混排 */
+  function mixHtml(text) {
+    var s = String(text == null ? '' : text);
+    var out = '';
+    var re = /!\[([^\]]*)\]\(([^)\s]+)\)/g;
+    var last = 0;
+    var m;
+    while ((m = re.exec(s))) {
+      if (m.index > last) out += mixTexOnly(s.slice(last, m.index));
+      out += imgHtml(m[1], m[2]);
+      last = m.index + m[0].length;
+    }
+    if (last < s.length) out += mixTexOnly(s.slice(last));
+    return out;
+  }
 
   /** 把公式摘成纯文本（导出 / 搜索 / 无障碍朗读用） */
   function stripTex(text) {
@@ -1620,6 +1672,7 @@
           .replace(/\\sqrt\s*\{([^{}]*)\}/g, '√($1)');
         return ' ' + texHtml(body).replace(/<[^>]+>/g, '') + ' ';
       });
+    s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, ' 〔图片〕 ');
     return s.replace(/\s+/g, ' ').trim();
   }
 

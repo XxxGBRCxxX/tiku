@@ -84,6 +84,9 @@
       records: [],
       wrong: {},
       fav: {},
+      notes: {},
+      marks: {},
+      collections: [],
       prefs: {
         theme: 'auto',
         font: 'm',
@@ -100,7 +103,8 @@
         fxCorrect: true,
         fxCombo: true,
         evalPreset: 'default',
-        evalCustom: null
+        evalCustom: null,
+        evalWeights: { on: false, accuracy: 60, speed: 20, completion: 20 }
       },
       evalHist: [],
       lastBank: '',
@@ -118,10 +122,14 @@
         s = Object.assign(s, o);
         s.prefs = Object.assign(blankState().prefs, o.prefs || {});
         s.prefs.counts = Object.assign(blankState().prefs.counts, (o.prefs || {}).counts || {});
+        s.prefs.evalWeights = Object.assign(blankState().prefs.evalWeights, (o.prefs || {}).evalWeights || {});
         s.banks = (o.banks || []).map(function (b) { return C.normalizeBank(b, b.name); });
         s.records = Array.isArray(o.records) ? o.records : [];
         s.wrong = o.wrong && typeof o.wrong === 'object' ? o.wrong : {};
         s.fav = o.fav && typeof o.fav === 'object' ? o.fav : {};
+        s.notes = o.notes && typeof o.notes === 'object' ? o.notes : {};
+        s.marks = o.marks && typeof o.marks === 'object' ? o.marks : {};
+        s.collections = Array.isArray(o.collections) ? o.collections : [];
         s.evalHist = Array.isArray(o.evalHist) ? o.evalHist : [];
       } catch (e) {
         toast('本地数据损坏，已重置（原数据仍在浏览器里，可在设置里清空）', 'err');
@@ -443,6 +451,7 @@
       '<button class="btn pri block" data-act="import"><i class="i-ico">' + ICON.plus + '</i>导入 / 新建题库</button>' +
       (all.length ? '<button class="btn block" data-act="tidy">整理题库</button>' : '') +
       '<button class="btn block" data-act="wrong">错题本 <b>' + wrongN + '</b></button>' +
+      '<button class="btn block" data-act="collections">我的分类 <b>' + (state.collections || []).length + '</b></button>' +
       '<button class="btn block" data-act="stats">统计 · 平均 ' + (rec.sessions ? rec.avgScore : '—') + '</button>' +
       '</div>' +
       searchHtml +
@@ -532,11 +541,44 @@
       ? '<p class="hint">按错误次数从多到少排；同一道题连续答对 ' + clearN + ' 次会自动移出错题本' + (clearN > 0 ? '' : '（当前设为不移出）') + '，可在「设置」里改。</p>'
       : '';
     return '<h2 class="page-title">' + (kind === 'wrong' ? '错题本' : '收藏夹') + '</h2>' + wrongHint +
-      (blocks.length ? blocks.join('') : emptyBox(kind === 'wrong' ? '还没有错题。练习中做错的题会自动进来。' : '还没有收藏。答题卡右上角的星标就是收藏。'));
+      (blocks.length ? blocks.join('') : emptyBox(kind === 'wrong' ? '还没有错题。练习中做错的题会自动进来。' : '还没有收藏。题卡右上角的星标（键盘 F）就是收藏。'));
   }
 
   VIEWS.wrong = function () { return poolView('wrong'); };
   VIEWS.fav = function () { return poolView('fav'); };
+
+  /* ---------------- 视图：我的分类（收藏题的自建标签） ---------------- */
+  VIEWS.collections = function () {
+    var cols = Array.isArray(state.collections) ? state.collections : [];
+    if (!cols.length) {
+      return '<h2 class="page-title">我的分类</h2>' +
+        emptyBox('还没有自建分类。在练习页或结果页点「标签」，就能给这道题新建一个分类（比如「易错」「考前必看」）。',
+          '<div class="row"><button class="btn ghost sm" data-act="fav">去收藏夹</button></div>');
+    }
+    var sections = cols.map(function (name) {
+      var blocks = [];
+      var total = 0;
+      state.banks.forEach(function (b) {
+        var m = state.marks[b.id] || {};
+        var ids = Object.keys(m).filter(function (qid) { return (m[qid] || []).indexOf(name) >= 0; });
+        if (!ids.length) return;
+        var map = {};
+        b.questions.forEach(function (q) { map[q.id] = q; });
+        ids = ids.filter(function (id) { return !!map[id]; });
+        if (!ids.length) return;
+        total += ids.length;
+        blocks.push('<div class="row between col-bank"><div><b>' + esc(b.name) + '</b> ' +
+          '<span class="chip muted">' + ids.length + ' 题</span></div>' +
+          '<button class="btn pri sm" data-act="colPractice" data-col="' + esc(name) + '" data-bank="' + esc(b.id) + '">练这些</button></div>');
+      });
+      return '<div class="card"><div class="row between"><b class="col-name">#' + esc(name) + '</b>' +
+        '<span class="chip muted">' + total + ' 题</span></div>' +
+        (blocks.length ? blocks.join('') : '<p class="hint">分类里的题已经不在任何题库里了。</p>') +
+        '<div class="row"><button class="btn ghost sm" data-act="colDel" data-col="' + esc(name) + '">删除这个分类</button></div></div>';
+    });
+    return '<h2 class="page-title">我的分类</h2>' +
+      '<p class="hint">给收藏的题打的标签都在这里；同一道题可以进多个分类。</p>' + sections.join('');
+  };
 
   /* ---------------- 视图：文档阅读 ---------------- */
 
@@ -676,6 +718,14 @@
       return '<button class="seg' + (cur === v ? ' on' : '') + '" data-act="evalPreset" data-v="' + v + '">' + label + '</button>';
     };
     var grades = schemeGrades(p);
+    var w = Object.assign({ on: false, accuracy: 60, speed: 20, completion: 20 }, p.evalWeights || {});
+    var wSum = (Number(w.accuracy) || 0) + (Number(w.speed) || 0) + (Number(w.completion) || 0);
+    var wPct = function (v) { return wSum > 0 ? Math.round((Number(v) || 0) / wSum * 1000) / 10 : 0; };
+    var wRow = function (k, label, tip) {
+      return '<div class="inline w-row"><span title="' + tip + '">' + label + '</span>' +
+        '<input type="number" min="0" max="100" class="num" data-evalw="' + k + '" value="' + (w[k] || 0) + '"' +
+        (w.on ? '' : ' disabled') + '><em class="wpc" data-wpc="' + k + '">' + wPct(w[k]) + '%</em></div>';
+    };
     return '<div class="card"><h3>评价</h3>' +
       '<p class="hint">结果页与评价图用这套等级方案；可切预设，也可自己改每一档的名称、分数线和评语。</p>' +
       '<div class="field"><label>等级预设</label><div class="segbar">' +
@@ -687,8 +737,29 @@
       '<div class="row wrap">' +
       '<button class="btn" data-act="evalEdit">编辑等级…</button>' +
       '<button class="btn ghost" data-act="evalResetPreset">恢复默认预设</button></div>' +
+      '<div class="field"><label>自定义评价权重（综合分 = 正确率×占比 + 速度×占比 + 完成率×占比，再按上面的档位评级）</label>' +
+      '<label class="switch"><input type="checkbox" data-evalw="on"' + (w.on ? ' checked' : '') + '><i></i></label>' +
+      '<div class="weights' + (w.on ? '' : ' off') + '" id="evalWeights">' +
+      wRow('accuracy', '正确率', '答对题数 / 总题数') +
+      wRow('speed', '速度', '每题 ≤ 15 秒满分，每多 1 秒 -2 分，≥ 65 秒归零') +
+      wRow('completion', '完成率', '作答题数（不含未作答）/ 总题数') +
+      '<p class="hint">三项按比例自动归一化，不必凑够 100；不开权重时按得分率评级。</p>' +
+      '</div></div>' +
       '<p class="hint">默认：S A B C D E · Phi：φ V S A B C F · Arc：EX+ EX AA A B C TrackLost</p>' +
       '</div>';
+  }
+  function updateWeightsUI(w) {
+    var box = document.getElementById('evalWeights');
+    if (!box) return;
+    box.classList.toggle('off', !w.on);
+    var sum = (Number(w.accuracy) || 0) + (Number(w.speed) || 0) + (Number(w.completion) || 0);
+    Array.prototype.forEach.call(box.querySelectorAll('input[data-evalw]'), function (inp) {
+      inp.disabled = !w.on;
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('[data-wpc]'), function (em) {
+      var k = em.getAttribute('data-wpc');
+      em.textContent = (sum > 0 ? Math.round((Number(w[k]) || 0) / sum * 1000) / 10 : 0) + '%';
+    });
   }
 
   /* ---------------- 提示词 ---------------- */
@@ -711,7 +782,7 @@
     '3. 多选题若允许少选给分，加 "partial":"1/4"（表示每选对一个正确项得总分 1/4）。',
     '4. 数学公式用纯文本写法（如 lim(x→0) sinx/x、∫₀¹），不要用 LaTeX 图片；确有必要可加 "latex":["源码"]。',
     '5. 题干不要带题号，选项 key 从 A 开始；答案与解析能读到才写，读不到就留空，不要编。',
-    '6. 表格题把表格转成文字题干。',
+    '6. 表格题把表格转成文字题干。题干、选项、解析里可以带图片，用 Markdown 写法 ![图](https://图片地址)。',
     '',
     '下面是资料：'
   ].join('\n');
@@ -920,6 +991,35 @@
       case 'home': nav('home'); break;
       case 'wrong': nav('wrong'); break;
       case 'fav': nav('fav'); break;
+      case 'collections': nav('collections'); break;
+      case 'colPractice': {
+        var cn = t.getAttribute('data-col') || '';
+        var cbid = bankId;
+        var cb = state.banks.filter(function (x) { return x.id === cbid; })[0];
+        if (!cb) break;
+        var cm = state.marks[cbid] || {};
+        var cids = Object.keys(cm).filter(function (qid) {
+          return (cm[qid] || []).indexOf(cn) >= 0 && cb.questions.some(function (q) { return q.id === qid; });
+        });
+        if (!cids.length) { toast('这个分类里没有可练的题', 'err'); break; }
+        TK.startSession({ bankId: cbid, ids: cids, mode: 'practice', feedback: state.prefs.feedback || 'per', order: 'seq' });
+        break;
+      }
+      case 'colDel': {
+        var dn = t.getAttribute('data-col') || '';
+        confirmBox('删除分类「' + dn + '」', '只删这个分类标签，题目本身和收藏都还在。', '删除', function () {
+          state.collections = (state.collections || []).filter(function (x) { return x !== dn; });
+          state.banks.forEach(function (b) {
+            var m = state.marks[b.id] || {};
+            Object.keys(m).forEach(function (qid) {
+              m[qid] = (m[qid] || []).filter(function (x) { return x !== dn; });
+              if (!m[qid].length) delete m[qid];
+            });
+          });
+          save(true); render(); toast('分类已删除');
+        });
+        break;
+      }
       case 'stats': nav('stats'); break;
       case 'settings': nav('settings'); break;
       case 'closeModal': closeModal(); break;
@@ -1293,6 +1393,16 @@
       save();
       return;
     }
+    if (t.hasAttribute && t.hasAttribute('data-evalw')) {
+      var wk = t.getAttribute('data-evalw');
+      var ww = Object.assign({ on: false, accuracy: 60, speed: 20, completion: 20 }, state.prefs.evalWeights || {});
+      if (wk === 'on') ww.on = t.checked;
+      else ww[wk] = Math.max(0, Math.min(100, Number(t.value) || 0));
+      state.prefs.evalWeights = ww;
+      save();
+      updateWeightsUI(ww);
+      return;
+    }
   });
 
   document.addEventListener('input', function (e) {
@@ -1301,6 +1411,14 @@
       homeFilter.q = t.value || '';
       focusBankSearch = true;
       render();
+    }
+    if (t && t.hasAttribute && t.hasAttribute('data-evalw') && t.getAttribute('data-evalw') !== 'on') {
+      var wk2 = t.getAttribute('data-evalw');
+      var ww2 = Object.assign({ on: false, accuracy: 60, speed: 20, completion: 20 }, state.prefs.evalWeights || {});
+      ww2[wk2] = Math.max(0, Math.min(100, Number(t.value) || 0));
+      state.prefs.evalWeights = ww2;
+      save();
+      updateWeightsUI(ww2);
     }
   });
 

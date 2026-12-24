@@ -39,6 +39,7 @@
       try {
         if (!window.TK) throw new Error('app.js 未加载');
         TK.render();
+        if (TK.autoResume && TK.autoResume()) { /* 接着上次没做完的进度 */ }
       } catch (e) {
         document.getElementById('app').innerHTML =
           '<div class="empty"><h2>启动失败</h2><pre class="err">' + (e && e.message || e) + '</pre></div>';
